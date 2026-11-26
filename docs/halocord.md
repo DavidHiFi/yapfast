@@ -122,6 +122,15 @@ whole list to carry across.
   `<t:13:30>` goes up as a Discord timestamp) and its tests.
 - `crates/yapfast-core/src/halocord/notification_title.rs`: Notification title (a reply's
   notification names whom it replies to).
+- `crates/yapfast-iced/src/halocord/port_media.rs`: the media group's plugins from the old
+  HaloCord: Sharper pictures (Fix images quality), TIDAL links (Tidal embeds, a button under
+  a message with a TIDAL link that opens the TIDAL app or tidal.com; a playable embed can't be
+  drawn natively) and Notification filter (Toast notifications; the pop-up's place, time and
+  opacity are the system's, so only what may notify is kept).
+- `crates/yapfast-discord/src/halocord/image_quality.rs`: Sharper pictures' setting and the
+  size `scaled_url` asks Discord's media server for.
+- `crates/yapfast-core/src/halocord/toast_notifications.rs`: Notification filter's hook, which
+  drops a `Live::Notify` the page refuses (direct messages, servers, a list of people).
 - `crates/yapfast-core/src/halocord/favorite_anything.rs`: Favorite anything (still
   pictures and attached videos as favourites). Turning it on or off only affects messages
   shown afterwards.
@@ -254,7 +263,10 @@ Window (`yapfast-iced`):
   `takes_apps` excludes `halocord::is_fake_row`.
 - `client.rs`: plug-in point 2, one match arm in `execute`.
 - `message/mod.rs`: after the cards, `halocord::song_buttons` (Song link's buttons under a
-  song).
+  song, and TIDAL links' buttons under a TIDAL link; `halocord/mod.rs` exports
+  `port_media::message_buttons` under that name).
+- `yapfast-discord/src/message.rs`: `scaled_url` asks `halocord::image_quality::scale` for a
+  sharper size first (Sharper pictures).
 - `message/mod.rs`: plug-in point 4, a loop in `author_line`.
 - `menus.rs`: plug-in point 5, `MenuAct::Plugin` and its three lines; `open_menu`
   adds `halocord::message_rows` (the engine's rows, then Find reply's, then Song link's

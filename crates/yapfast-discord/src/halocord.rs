@@ -5,6 +5,7 @@
 //! is joined showing deafened ([`fake_deafened`]). `docs/halocord.md` lists
 //! the hooks.
 
+pub mod image_quality;
 pub mod presence;
 
 use std::{

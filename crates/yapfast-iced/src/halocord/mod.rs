@@ -42,6 +42,7 @@ mod last_online;
 mod members;
 mod menus;
 mod messages;
+mod port_media;
 mod presence;
 mod rail_top;
 mod servers;
@@ -86,7 +87,8 @@ pub use menus::{decoration_page, song_links, song_page};
 pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, message_ink, notes};
 pub use rail_top::rail_top;
 pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_request_badge};
-pub use song_buttons::buttons as song_buttons;
+pub use port_media::message_buttons as song_buttons;
+pub use port_media::{ids::*, tidal_links};
 #[cfg(test)]
 pub use song_buttons::known as song_buttons_known;
 pub use user_colors::{dm_name_color, load_user_colors, name_color};
@@ -259,6 +261,10 @@ pub static PLUGINS: &[Plugin] = &[
     rail_top::SERVER_COUNTS,
     folder_side::SERVER_SIDEBAR,
     voice::FOLLOW_MAJORITY,
+    // port-media
+    port_media::FIX_IMAGES_QUALITY,
+    port_media::TIDAL_EMBEDS,
+    port_media::TOAST_NOTIFICATIONS,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what

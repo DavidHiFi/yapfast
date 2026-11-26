@@ -22,6 +22,7 @@ pub mod quick_mention;
 pub mod send_timestamps;
 pub mod staff;
 pub mod themes;
+pub mod toast_notifications;
 pub mod universal_mention;
 
 use crate::{
