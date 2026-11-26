@@ -175,3 +175,22 @@ fn profile_copy_button_shows_only_on_an_open_profile() {
         Some("The download stopped.")
     );
 }
+
+/// Lyrics status: it only ticks while it's on, and a tick with nothing playing
+/// leaves the status alone.
+#[test]
+fn lyrics_status_ticks_only_while_on() {
+    use crate::halocord::{Event, Media, lyrics_subscription, update};
+
+    let (mut app, _folder) = preview();
+    assert!(lyrics_subscription(&app).is_none(), "off");
+    turn_on(&mut app, halocord::LYRICS_STATUS, true);
+    assert!(lyrics_subscription(&app).is_some(), "on");
+    let _ = update(&mut app, Event::Media(Media::LyricsTick));
+    assert!(
+        crate::halocord::lyrics_song(&app).is_none(),
+        "nothing is playing in a fresh account"
+    );
+    turn_on(&mut app, halocord::LYRICS_STATUS, false);
+    assert!(lyrics_subscription(&app).is_none(), "off again");
+}

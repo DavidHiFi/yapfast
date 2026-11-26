@@ -213,6 +213,8 @@ impl App {
         subscriptions.extend(crate::uploads::follow_subscription(self));
         // HaloCord's Stream Deck keys, while that plugin is on.
         subscriptions.extend(crate::halocord::deck::subscription(self));
+        // HaloCord's Lyrics status, while that plugin is on.
+        subscriptions.extend(crate::halocord::lyrics_subscription(self));
         if shown {
             subscriptions.extend(crate::typing::subscription(self));
         }

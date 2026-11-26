@@ -36,6 +36,7 @@ mod chat_badges;
 mod clicks;
 pub mod deck;
 mod expression_cloner;
+mod lyrics_status;
 mod profile_copy;
 mod fake_dialog;
 mod folder_side;
@@ -91,6 +92,7 @@ pub use menus::{decoration_page, song_links, song_page};
 pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, message_ink, notes};
 pub use rail_top::rail_top;
 pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_request_badge};
+pub use lyrics_status::{playing as lyrics_song, subscription as lyrics_subscription};
 pub use port_media::message_buttons as song_buttons;
 pub use port_media::{Media, ids::*, tidal_links};
 #[cfg(test)]
@@ -272,6 +274,7 @@ pub static PLUGINS: &[Plugin] = &[
     port_media::GIF_TRANSFER,
     expression_cloner::EXPRESSION_CLONER,
     profile_copy::PROFILE_COPY_BUTTON,
+    lyrics_status::LYRICS_STATUS,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what

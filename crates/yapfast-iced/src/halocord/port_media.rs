@@ -13,7 +13,9 @@ use yapfast_core::{
     yapfast_discord::halocord::image_quality::{Quality, set_image_quality},
 };
 
-use super::{Area, Event, Kept, Kind, Plugin, Setting, gif_transfer, kept::off, song_buttons};
+use super::{
+    Area, Event, Kept, Kind, Plugin, Setting, gif_transfer, kept::off, lyrics_status, song_buttons,
+};
 use crate::{
     app::{App, Message},
     controls::{Kind as Look, action},
@@ -28,6 +30,7 @@ pub mod ids {
     pub const GIF_TRANSFER: &str = "gif-transfer";
     pub const EXPRESSION_CLONER: &str = "expression-cloner";
     pub const PROFILE_COPY_BUTTON: &str = "profile-copy-button";
+    pub const LYRICS_STATUS: &str = "lyrics-status";
 }
 
 /// The area of a media plugin, or none when `id` isn't one of them.
@@ -37,6 +40,7 @@ pub fn area(id: &str) -> Option<Area> {
             Some(Area::Chat)
         }
         ids::GIF_TRANSFER | ids::EXPRESSION_CLONER | ids::PROFILE_COPY_BUTTON => Some(Area::Chat),
+        ids::LYRICS_STATUS => Some(Area::Status),
         _ => None,
     }
 }
@@ -56,6 +60,15 @@ pub enum Media {
     /// Profile copy button: their pictures came down for this person, or why
     /// not.
     ProfileCopied(String, Result<CopiedProfile, String>),
+    /// Lyrics status: a second went by, and lrclib's answer for a song (its
+    /// synced lines with the millisecond each begins at, none when it has
+    /// none).
+    LyricsTick,
+    LyricsFetched {
+        artist: String,
+        title: String,
+        lines: Option<Vec<(u64, String)>>,
+    },
 }
 
 /// A media plugin's message as the window's.
@@ -90,6 +103,12 @@ pub fn update(app: &mut App, media: Media) -> Task<Message> {
             app.sync()
         }
         Media::ProfileCopied(_, Err(words)) => say(app, &words),
+        Media::LyricsTick => lyrics_status::tick(app),
+        Media::LyricsFetched {
+            artist,
+            title,
+            lines,
+        } => lyrics_status::fetched(app, &artist, &title, lines),
         Media::GifExported(None) => Task::none(),
         Media::GifExported(Some(true)) => say(app, "Saved your Favorite GIFs to a file."),
         Media::GifExported(Some(false)) => say(app, "Couldn't save the file there. Try another folder."),

@@ -144,6 +144,12 @@ whole list to carry across.
   download of their avatar and banner from Discord's picture hosts. `Media::ProfileCopied`
   hands them to `Action::CopyProfile`, which `crates/yapfast-core/src/application/profile_copy.rs`
   turns into one `DiscordCommand::SaveProfile` of the main profile.
+- `crates/yapfast-iced/src/halocord/lyrics_status.rs`: Lyrics status. A one-second tick
+  (`app/subscription.rs` adds it while the plugin is on) reads the "Listening to" activity
+  of `state.discord_activities`, asks lrclib.net for the synced lyrics of a new song
+  (`Media::LyricsFetched`) and sets the line now sung as the presence-only status line of
+  `crates/yapfast-discord/src/halocord/presence.rs` (`set_animated`), never Discord's saved
+  custom status.
 - `crates/yapfast-discord/src/halocord/image_quality.rs`: Sharper pictures' setting and the
   size `scaled_url` asks Discord's media server for.
 - `crates/yapfast-core/src/halocord/toast_notifications.rs`: Notification filter's hook, which
