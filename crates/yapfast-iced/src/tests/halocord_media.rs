@@ -135,3 +135,43 @@ fn expression_cloner_gives_rows_only_where_it_can_add() {
     );
     turn_on(&mut app, halocord::EXPRESSION_CLONER, false);
 }
+
+/// Profile copy button: its row is in a person's menu only while the plugin is
+/// on and their profile card is open, and a copy that couldn't download says so.
+#[test]
+fn profile_copy_button_shows_only_on_an_open_profile() {
+    use crate::halocord::{Event, Media, person_rows, update};
+    use yapfast_core::application::ProfileView;
+
+    let (mut app, _folder) = preview();
+    let copies = |app: &App| {
+        person_rows(app, "55")
+            .iter()
+            .any(|row| row.label == "Copy profile to mine")
+    };
+    turn_on(&mut app, halocord::PROFILE_COPY_BUTTON, true);
+    assert!(!copies(&app), "no card open");
+    super::change(&mut app, |state| {
+        state.panel_profile = Some(std::sync::Arc::new(ProfileView {
+            profile: yapfast_core::chat::Profile {
+                id: "55".into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        }));
+    });
+    assert!(copies(&app), "their card is open");
+    turn_on(&mut app, halocord::PROFILE_COPY_BUTTON, false);
+    assert!(!copies(&app), "off");
+    let _ = update(
+        &mut app,
+        Event::Media(Media::ProfileCopied(
+            "55".into(),
+            Err("The download stopped.".into()),
+        )),
+    );
+    assert_eq!(
+        app.client.state().notice.as_deref(),
+        Some("The download stopped.")
+    );
+}

@@ -139,6 +139,11 @@ whole list to carry across.
   `Action::CloneExpression`, which `crates/yapfast-core/src/application/expression_cloner.rs`
   checks (the right to add there) and sends to Discord as the server's Emoji and Stickers
   pages do.
+- `crates/yapfast-iced/src/halocord/profile_copy.rs`: Profile copy button's "Copy profile to
+  mine" row, which `menus.rs` adds to a person's menu while their card is open, and the
+  download of their avatar and banner from Discord's picture hosts. `Media::ProfileCopied`
+  hands them to `Action::CopyProfile`, which `crates/yapfast-core/src/application/profile_copy.rs`
+  turns into one `DiscordCommand::SaveProfile` of the main profile.
 - `crates/yapfast-discord/src/halocord/image_quality.rs`: Sharper pictures' setting and the
   size `scaled_url` asks Discord's media server for.
 - `crates/yapfast-core/src/halocord/toast_notifications.rs`: Notification filter's hook, which

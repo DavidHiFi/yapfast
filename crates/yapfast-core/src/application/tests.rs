@@ -295,6 +295,8 @@ mod expressions;
 mod forwarding;
 #[cfg(feature = "discord")]
 mod halocord_expression_cloner;
+#[cfg(feature = "discord")]
+mod halocord_profile_copy;
 mod kept_pictures;
 #[cfg(feature = "discord")]
 mod links;

@@ -7,7 +7,7 @@ use iced::{
     widget::{column, row},
 };
 use yapfast_core::{
-    application::{Action, Cloned},
+    application::{Action, Cloned, CopiedProfile},
     chat::ChatMessage,
     halocord::toast_notifications,
     yapfast_discord::halocord::image_quality::{Quality, set_image_quality},
@@ -27,6 +27,7 @@ pub mod ids {
     pub const TOAST_NOTIFICATIONS: &str = "toast-notifications";
     pub const GIF_TRANSFER: &str = "gif-transfer";
     pub const EXPRESSION_CLONER: &str = "expression-cloner";
+    pub const PROFILE_COPY_BUTTON: &str = "profile-copy-button";
 }
 
 /// The area of a media plugin, or none when `id` isn't one of them.
@@ -35,7 +36,7 @@ pub fn area(id: &str) -> Option<Area> {
         ids::FIX_IMAGES_QUALITY | ids::TIDAL_EMBEDS | ids::TOAST_NOTIFICATIONS => {
             Some(Area::Chat)
         }
-        ids::GIF_TRANSFER | ids::EXPRESSION_CLONER => Some(Area::Chat),
+        ids::GIF_TRANSFER | ids::EXPRESSION_CLONER | ids::PROFILE_COPY_BUTTON => Some(Area::Chat),
         _ => None,
     }
 }
@@ -52,6 +53,9 @@ pub enum Media {
     GifExported(Option<bool>),
     /// Expression cloner: the picture came down, for this server, or why not.
     Cloned(String, Result<Cloned, String>),
+    /// Profile copy button: their pictures came down for this person, or why
+    /// not.
+    ProfileCopied(String, Result<CopiedProfile, String>),
 }
 
 /// A media plugin's message as the window's.
@@ -81,6 +85,11 @@ pub fn update(app: &mut App, media: Media) -> Task<Message> {
             app.sync()
         }
         Media::Cloned(_, Err(words)) => say(app, &words),
+        Media::ProfileCopied(user, Ok(copied)) => {
+            app.client.dispatch(Action::CopyProfile { user, copied });
+            app.sync()
+        }
+        Media::ProfileCopied(_, Err(words)) => say(app, &words),
         Media::GifExported(None) => Task::none(),
         Media::GifExported(Some(true)) => say(app, "Saved your Favorite GIFs to a file."),
         Media::GifExported(Some(false)) => say(app, "Couldn't save the file there. Try another folder."),

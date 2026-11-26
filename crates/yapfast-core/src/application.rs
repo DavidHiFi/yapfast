@@ -29,6 +29,7 @@ mod cosmetics;
 mod discord_account;
 mod ephemeral;
 mod expression_cloner;
+mod profile_copy;
 mod forum;
 mod gifs;
 mod gift;
@@ -61,6 +62,7 @@ mod threads;
 pub use arrange::{Landing, MoveSync};
 pub use browse::{BrowseChannels, BrowsedChannel, BrowsedKind};
 pub use expression_cloner::Cloned;
+pub use profile_copy::CopiedProfile;
 pub use channel_settings::{
     ChannelInput, ChannelSection, ChannelSettingsScreen, OverwriteConfirm, OverwriteRules,
     OverwriteState, Overwrites, channel_groups, channel_permission,
@@ -2036,6 +2038,12 @@ pub enum Action {
         server: String,
         cloned: Cloned,
     },
+    /// Profile copy button: write this person's open profile, and the
+    /// pictures the window downloaded for it, over this account's own.
+    CopyProfile {
+        user: String,
+        copied: CopiedProfile,
+    },
     /// Load the page of history before the selected room's oldest loaded
     /// message, as the timeline does when scrolled near its top, unless one
     /// is on its way or the first message is loaded.
@@ -3906,6 +3914,7 @@ impl Application {
             }
             Action::ImportFavoriteGifs(incoming) => self.import_favorite_gifs(incoming),
             Action::CloneExpression { server, cloned } => self.clone_expression(server, cloned),
+            Action::CopyProfile { user, copied } => self.copy_profile(user, copied),
             Action::Jump(item) => self.jump(item, false),
             Action::JumpInRoom { room, item } => self.jump_in_room(room, item),
             Action::JumpToUnread => match self.state.first_unread.clone() {

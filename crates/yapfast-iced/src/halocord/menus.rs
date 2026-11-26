@@ -435,6 +435,9 @@ fn own_pick(app: &mut App, key: &str, item: &str, place: Option<&str>) -> Option
         (key, Some(user)) if key.starts_with(id::USER_COLORS) => {
             return super::user_colors::pick(app, key, user);
         }
+        (super::port_media::ids::PROFILE_COPY_BUTTON, Some(user)) => {
+            return super::profile_copy::pick(app, user);
+        }
         (key, None) if key.starts_with(super::port_media::ids::EXPRESSION_CLONER) => {
             return super::expression_cloner::pick(app, key);
         }
@@ -492,6 +495,7 @@ pub fn person_rows(app: &App, user: &str) -> Vec<MenuRow> {
         ));
     }
     rows.extend(super::user_colors::rows(app, user));
+    rows.extend(super::profile_copy::row(app, user));
     set_apart(rows)
 }
 

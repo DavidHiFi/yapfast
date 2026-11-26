@@ -199,7 +199,7 @@ pub fn pick(app: &mut App, key: &str) -> Option<Task<Message>> {
     Some(Task::batch([app.sync(), task]))
 }
 
-fn client() -> Result<reqwest::Client, String> {
+pub(super) fn client() -> Result<reqwest::Client, String> {
     rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .ok();
@@ -215,7 +215,7 @@ fn client() -> Result<reqwest::Client, String> {
 
 /// `url`'s bytes, when it's on one of Discord's picture hosts and at most
 /// [`MOST_BYTES`].
-async fn get(client: &reqwest::Client, url: &str) -> Result<Vec<u8>, String> {
+pub(super) async fn get(client: &reqwest::Client, url: &str) -> Result<Vec<u8>, String> {
     let parsed = reqwest::Url::parse(url).map_err(|_| "That picture has no address.".to_owned())?;
     if !parsed.host_str().is_some_and(|host| HOSTS.contains(&host)) {
         return Err("That picture isn't on Discord's own servers.".to_owned());
@@ -274,7 +274,7 @@ fn preview(data: &[u8]) -> Picture {
     }
 }
 
-fn picked(data: Vec<u8>, still: &[u8]) -> Result<PickedPicture, String> {
+pub(super) fn picked(data: Vec<u8>, still: &[u8]) -> Result<PickedPicture, String> {
     let mime = mime(&data).ok_or_else(|| "That picture isn't a PNG or a GIF.".to_owned())?;
     let preview = preview(still);
     Ok(PickedPicture {
