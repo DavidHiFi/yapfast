@@ -464,6 +464,7 @@ mod halocord_polish_pictures;
 mod halocord_presence;
 mod halocord_rail;
 mod halocord_settings_pictures;
+mod halocord_users;
 mod header;
 mod link_dialogs;
 mod media;

@@ -33,6 +33,17 @@ whole list to carry across.
     event; `messages.rs`: the Fake DMs and Message logger plugins, the chat's
     button for the box, and what the timeline draws for them (the danger tone and
     "Deleted" mark, earlier wordings, the folded line).
+  - `port_users.rs`: the people plugins that need the window (port-users): Follow user
+    (who is followed, kept until Yapfast closes; joins their voice channel when they join
+    one) and Bulk friend remove (rows to pick friends, then Yapfast's own Unfriend question
+    for each in turn), plus the entries of Last active, Notify user changes and Relationship
+    notifier, whose work is in the core.
+- `crates/yapfast-core/src/halocord/last_active.rs`, `watch_user.rs`, `relationship_notifier.rs`
+  and `bulk_friend_remove.rs`: Last active (a menu row that searches `from:<id>`), Notify user
+  changes (notifications when a watched person comes online, goes offline or changes voice
+  channel, from what the app already holds), Relationship notifier (notifications when a
+  friend, a sent request or a server goes away other than by your own hand) and Bulk friend
+  remove's picks and queue.
 - `crates/yapfast-core/src/halocord/fake_dms.rs`: Fake DMs: messages kept in
   `halocord-fake-dms.json` in the data folder, merged into a chat as it is
   published, with the "Local" mark, the menu rows and `parse_when`. Never sent.
@@ -322,7 +333,12 @@ Window (`yapfast-iced`):
 - `sync.rs`: `sync` starts with `halocord::stop_mic_test_in_call` (Better user tools) and
   `halocord::follow_majority` (Follow majority: who has been in your voice channel with
   you, kept in `Kept::voice_company`, not kept on disk; once another voice channel of the
-  server holds more than half of them, two at least, it joins that one).
+  server holds more than half of them, two at least, it joins that one). It goes on with
+  `halocord::follow_user` (port-users: Follow user joins the voice channel a followed person
+  is in; Bulk friend remove opens Yapfast's Unfriend question for the next picked friend
+  once the last is answered).
+- `menus.rs`: `person_rows` ends with `halocord::port_users::rows` (Follow user's and Bulk friend
+  remove's rows), and `own_pick` hands their picks to `port_users::pick`.
 - `browser.rs`: opens the pages HaloCord's plugins ask for (a sticker at full size, a
   song's page, a profile's decorations).
 - `rail.rs`: `rail_view` puts `halocord::rail_top`'s items above the home tile (Read all's
@@ -641,6 +657,9 @@ Yapfast's own fix for it lands (its test still passes without ours).
   column, and the folders it closes.
 - Window `tests/halocord_follow.rs`: Follow majority, followed once most have moved and
   not for one who moves alone.
+- Window `tests/halocord_users.rs`: the people plugins (their rows, joining a followed
+  person's voice channel, asking about each picked friend and a no ending the run); core
+  `halocord::{last_active,watch_user,relationship_notifier,bulk_friend_remove}::tests`.
 - Window `halocord::tests`: point 5's rows, point 6's kinds, the stereo loader's
   saved values, and `every_hook_is_in_the_docs`, which fails when a Yapfast file
   calls into HaloCord or MochaCord and this page doesn't name it.

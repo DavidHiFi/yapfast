@@ -23,6 +23,11 @@ pub mod send_timestamps;
 pub mod staff;
 pub mod themes;
 pub mod universal_mention;
+// port-users
+pub mod bulk_friend_remove;
+pub mod last_active;
+pub mod relationship_notifier;
+pub mod watch_user;
 
 use crate::{
     application::{Action, Application, Effect, INVITE_AGES, INVITE_USES},

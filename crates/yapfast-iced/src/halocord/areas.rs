@@ -117,6 +117,12 @@ pub fn area(id: &str) -> Area {
         | id::SERVER_COUNTS
         | id::SERVER_SIDEBAR => Area::Servers,
         "custom-rpc" | "animated-status" => Area::Status,
+        // port-users
+        id::LAST_ACTIVE
+        | id::NOTIFY_USER_CHANGES
+        | id::RELATIONSHIP_NOTIFIER
+        | id::BULK_FRIEND_REMOVE => Area::Members,
+        id::FOLLOW_USER => Area::Voice,
         _ => Area::Other,
     }
 }
