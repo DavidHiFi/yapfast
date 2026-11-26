@@ -228,6 +228,11 @@ impl Application {
             std::borrow::Cow::Owned(wired) => std::borrow::Cow::Owned(wired),
             std::borrow::Cow::Borrowed(_) => text,
         };
+        // HaloCord's Better formatting.
+        let text = match crate::halocord::better_formatting::wire(&text) {
+            std::borrow::Cow::Owned(wired) => std::borrow::Cow::Owned(wired),
+            std::borrow::Cow::Borrowed(_) => text,
+        };
         if self.state.preview {
             return text.into_owned();
         }

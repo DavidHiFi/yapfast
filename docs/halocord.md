@@ -135,6 +135,16 @@ whole list to carry across.
   to one conversation stays where it is).
 - `crates/yapfast-core/src/halocord/universal_mention.rs`: Universal mention (the people of
   this account's DMs among `@`'s suggestions on Discord).
+- `crates/yapfast-core/src/halocord/better_formatting.rs`: Better formatting (`^^small^^`,
+  `%%caps%%`, `##wide##`, `&&flip&&`, `==mixed==`, `++leet++`, `$$thick$$`, `--First--`,
+  `>>UPPER>>`, `<<lower<<` go up as other styles of letters; code is left alone) and its tests.
+- `crates/yapfast-core/src/halocord/download_all.rs`: Download all attachments (a "Save
+  all files" row in a message's menu, saving into Downloads with numbered names) and its tests.
+- `crates/yapfast-core/src/halocord/reaction_logger.rs`: Reaction logger (the live hook counts
+  reactions on your messages, and `after` tells of them once the wait is over) and its tests.
+- `crates/yapfast-iced/src/halocord/port_messages.rs`: the plugins of the "messages"
+  port (Better formatting, Download all attachments and Reaction logger): their `Plugin`
+  entries and settings.
 - `crates/yapfast-core/src/discord_audio/flat.rs`: the stereo loader's flat
   microphone, and the switch between it and Yapfast's own capture mid-call.
 
@@ -404,7 +414,8 @@ Window (`yapfast-iced`):
   first, then them.
 - Core `application/compose.rs`: `outgoing_body` runs the text through
   `halocord::send_timestamps::wire` first (Send timestamps), then
-  `halocord::embedded_urls::wire` (Embedded URLs).
+  `halocord::embedded_urls::wire` (Embedded URLs), and last `halocord::better_formatting::wire`
+  (Better formatting).
 - Core `discord_text/render.rs`: `notification` runs the author's name through
   `halocord::notification_title::author` (Notification title).
 - Core `discord_text/gifs.rs`: `favorite_gif` asks `halocord::favorite_anything::offered`
