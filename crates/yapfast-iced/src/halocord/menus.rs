@@ -491,6 +491,28 @@ pub fn person_rows(app: &App, user: &str) -> Vec<MenuRow> {
     set_apart(rows)
 }
 
+/// What a server menu row's key starts with, so its pick goes to the
+/// plugin's server hook.
+const SERVER_KEY: &str = "server:";
+
+/// Hook 5: HaloCord's plugins' rows for a server's menu, after its own.
+pub fn server_rows(app: &App, server: &str) -> Vec<MenuRow> {
+    let mut rows = keyed(engine::server_menu(server, &app.client.app));
+    for row in &mut rows {
+        row.key = format!("{SERVER_KEY}{}", row.key);
+        row.icon = Some(if row.key.contains(id::MUTE_ALL_SERVERS) {
+            if row.key.ends_with("/unmute-all") {
+                Icon::Bell
+            } else {
+                Icon::BellOff
+            }
+        } else {
+            Icon::Settings
+        });
+    }
+    rows
+}
+
 /// Menu rows from the engine's keys and labels, the first set apart.
 fn keyed(rows: Vec<(String, &'static str)>) -> Vec<MenuRow> {
     let mut rows: Vec<MenuRow> = rows
@@ -519,6 +541,10 @@ fn icon_of(key: &str) -> Icon {
 pub fn chosen(app: &mut App, key: &str, item: &str, place: Option<&str>) -> Task<Message> {
     if let Some(task) = super::chat::pick_timestamp(app, key) {
         return task;
+    }
+    if let Some(key) = key.strip_prefix(SERVER_KEY) {
+        let picked = engine::server_pick(key, place.unwrap_or_default(), &app.client.app);
+        return done(app, picked);
     }
     if let Some((key, at)) = key.split_once('#') {
         let Some(message) = app.client.state().message(item).cloned() else {

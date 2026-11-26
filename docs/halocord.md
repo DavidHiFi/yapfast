@@ -271,6 +271,20 @@ Window (`yapfast-iced`):
 - `person_menu.rs`: plug-in point 5, `open_person_menu` adds `halocord::person_rows`
   (two lines, `rows` is `mut`), which adds Copy status link's and Copy profile
   colors' rows after the engine's.
+- `place_menus.rs`: plug-in point 5 for a server's menu: `place_menu` adds
+  `halocord::server_rows` after the server's own rows (not in the channel header's menu);
+  `halocord/menus.rs` prefixes each key `server:` and `halocord::chosen` sends such a pick to
+  the core's `server_pick` (Mute all servers, New server settings' Apply row). Core
+  `halocord.rs` has the two hooks `server_menu` and `server_pick` (default no rows).
+- `app/settle.rs`: `settle` also calls `halocord::new_servers` (New server settings: a server
+  that shows up in the list after the first one gets the chosen mute, level, @everyone, role
+  and show-all settings, once; the known list is core state, not kept on disk, so a server
+  joined while Yapfast is closed isn't seen).
+- `status.rs`: the account popover's profile row, `halocord::profile_server` (Account panel
+  server profile: while a server is open the row reads Edit server profile and opens
+  `Action::EditServerProfile` for it).
+- `crates/yapfast-core/src/halocord/mute_all_servers.rs`, `new_guild_settings.rs`: the
+  engine side of Mute all servers and New server settings.
 - `message/attachments.rs`: plug-in point 5, `file_card` and `stickers` wrap what they draw in a
   right click (`RightPress`, `Event::Attachment`; a few lines each).
 - `picker/stickers.rs`: a sticker tile's `mouse_area` goes through `halocord::sticker_tile`,

@@ -152,6 +152,8 @@ impl App {
     pub fn settle(&mut self) -> Task<Message> {
         // HaloCord's Keep current channel (docs/halocord.md).
         let mut tasks = vec![crate::halocord::keep_channel(self)];
+        // HaloCord's New server settings (docs/halocord.md).
+        tasks.push(crate::halocord::new_servers(self));
         self.follow_protected();
         // A sync may close a screen the core closed, whose close asks
         // more; a few passes are enough for any chain the screens make.

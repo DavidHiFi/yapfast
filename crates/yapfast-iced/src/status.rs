@@ -188,7 +188,15 @@ impl Status {
             }
             Event::EditProfile => {
                 self.popover = None;
-                cx.dispatch(Action::EditProfile);
+                // HaloCord's Account panel server profile (docs/halocord.md).
+                let on = cx
+                    .layout
+                    .halocord
+                    .is(crate::halocord::ACCOUNT_SERVER_PROFILE);
+                cx.dispatch(
+                    crate::halocord::profile_server(cx.state(), on)
+                        .map_or(Action::EditProfile, Action::EditServerProfile),
+                );
             }
             Event::CustomStatus => {
                 self.popover = None;
@@ -343,8 +351,21 @@ impl<'a> View<'a> {
         } else if let Some(playing) = &state.discord_playing {
             body = body.push(self.playing_card(playing));
         }
+        let own_profile = if crate::halocord::profile_server(
+            state,
+            self.cx
+                .layout
+                .halocord
+                .is(crate::halocord::ACCOUNT_SERVER_PROFILE),
+        )
+        .is_some()
+        {
+            "Edit server profile"
+        } else {
+            "Edit Profile"
+        };
         let mut first =
-            column![self.popover_row("Edit Profile", Icon::Pencil, message(Event::EditProfile))]
+            column![self.popover_row(own_profile, Icon::Pencil, message(Event::EditProfile))]
                 .spacing(4);
         let line = theme.line;
         first = first.push(

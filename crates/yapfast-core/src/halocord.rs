@@ -16,6 +16,8 @@ pub mod fake_dms;
 pub mod favorite_anything;
 pub mod fix_file_extensions;
 pub mod message_logger;
+pub mod mute_all_servers;
+pub mod new_guild_settings;
 pub mod new_user;
 pub mod notification_title;
 pub mod quick_mention;
@@ -304,6 +306,16 @@ pub trait Hooks: Sync {
         Picked::default()
     }
 
+    /// Hook 5: Rows for a server's menu (`server` is its id), as action and label.
+    fn server_menu(&self, _server: &str, _app: &Application) -> Vec<(&'static str, &'static str)> {
+        Vec::new()
+    }
+
+    /// Hook 5: One of this plugin's server menu rows was chosen for `server`.
+    fn server_pick(&self, _action: &str, _server: &str, _app: &Application) -> Picked {
+        Picked::default()
+    }
+
     /// Hook 5: Rows for the right-click menu of a file or sticker, attachment `at`
     /// of `message`, as action and label.
     fn attachment_menu(
@@ -427,6 +439,16 @@ pub fn person_menu(user: &str) -> Vec<(String, &'static str)> {
 /// Hook 5: What the person menu's row with `key` does for `user`.
 pub fn person_pick(key: &str, user: &str) -> Picked {
     pick_with(key, |hooks, action| hooks.person_pick(action, user))
+}
+
+/// Hook 5: The plugins' rows for a server's menu, keyed as [`menu`]'s are.
+pub fn server_menu(server: &str, app: &Application) -> Vec<(String, &'static str)> {
+    rows_of(|hooks| hooks.server_menu(server, app))
+}
+
+/// Hook 5: What the server menu's row with `key` does for `server`.
+pub fn server_pick(key: &str, server: &str, app: &Application) -> Picked {
+    pick_with(key, |hooks, action| hooks.server_pick(action, server, app))
 }
 
 /// Hook 5: The plugins' rows for the menu of attachment `at` of `message`, keyed
