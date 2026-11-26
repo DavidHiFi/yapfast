@@ -287,7 +287,8 @@ impl VoiceMessage {
     fn of(message: &Value) -> Option<Self> {
         use base64::Engine;
         if message["flags"].as_u64().unwrap_or_default() & IS_VOICE_MESSAGE == 0 {
-            return None;
+            // HaloCord's Better audio player: a plain sound plays here too.
+            return crate::halocord::audio_player::of(message);
         }
         let recording = &message["attachments"][0];
         let seconds = recording["duration_secs"].as_f64().unwrap_or_default();

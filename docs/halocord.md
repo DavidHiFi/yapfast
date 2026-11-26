@@ -179,6 +179,10 @@ whole list to carry across.
   (the voice message flag, 1 << 13); `service.rs` forgets the names once the message went.
 - `crates/yapfast-discord/src/halocord/ogg_opus.rs`: the Ogg Opus writer (`OpusHead` and
   `OpusTags` pages, lacing, CRC) and Discord's waveform (up to 256 peak bytes, base64).
+- `crates/yapfast-discord/src/halocord/audio_player.rs`: Better audio player's switch and its
+  recording: `VoiceMessage::of` in `message.rs` asks `halocord::audio_player::of` for a message
+  that isn't a voice message but starts with an `audio/*` file, so the voice message player
+  (waveform, move, speed) shows in place of its file card. `port_media.rs` sets the switch.
 - `crates/yapfast-discord/src/halocord/image_quality.rs`: Sharper pictures' setting and the
   size `scaled_url` asks Discord's media server for.
 - `crates/yapfast-core/src/halocord/toast_notifications.rs`: Notification filter's hook, which

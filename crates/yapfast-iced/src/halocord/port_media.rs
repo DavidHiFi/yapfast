@@ -10,7 +10,10 @@ use yapfast_core::{
     application::{Action, Cloned, CopiedProfile},
     chat::ChatMessage,
     halocord::toast_notifications,
-    yapfast_discord::halocord::image_quality::{Quality, set_image_quality},
+    yapfast_discord::halocord::{
+        audio_player::set_audio_player,
+        image_quality::{Quality, set_image_quality},
+    },
 };
 
 use super::{
@@ -36,14 +39,16 @@ pub mod ids {
     pub const GIF_MAKER: &str = "gif-maker";
     pub const CLIP_UPLOAD: &str = "clip-upload";
     pub const VOICE_MESSAGES: &str = "voice-messages";
+    pub const BETTER_AUDIO_PLAYER: &str = "better-audio-player";
 }
 
 /// The area of a media plugin, or none when `id` isn't one of them.
 pub fn area(id: &str) -> Option<Area> {
     match id {
-        ids::FIX_IMAGES_QUALITY | ids::TIDAL_EMBEDS | ids::TOAST_NOTIFICATIONS => {
-            Some(Area::Chat)
-        }
+        ids::FIX_IMAGES_QUALITY
+        | ids::TIDAL_EMBEDS
+        | ids::TOAST_NOTIFICATIONS
+        | ids::BETTER_AUDIO_PLAYER => Some(Area::Chat),
         ids::GIF_TRANSFER | ids::EXPRESSION_CLONER | ids::PROFILE_COPY_BUTTON => Some(Area::Chat),
         ids::GIF_MAKER | ids::CLIP_UPLOAD => Some(Area::Buttons),
         ids::VOICE_MESSAGES => Some(Area::Voice),
@@ -176,6 +181,16 @@ pub const FIX_IMAGES_QUALITY: Plugin = Plugin {
             Quality::Sharp
         });
     },
+    hooks: None,
+};
+
+pub const BETTER_AUDIO_PLAYER: Plugin = Plugin {
+    id: ids::BETTER_AUDIO_PLAYER,
+    name: "Better audio player",
+    about: "A song or sound sent as a file plays right in chat, with the same player voice messages have: play, pause, move along the bar and change the speed. Messages already in view change the next time they load.",
+    on_at_first: false,
+    settings: &[],
+    apply: |kept, plugin| set_audio_player(kept.on(plugin)),
     hooks: None,
 };
 

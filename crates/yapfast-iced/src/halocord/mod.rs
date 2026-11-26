@@ -289,6 +289,7 @@ pub static PLUGINS: &[Plugin] = &[
     gif_maker::GIF_MAKER,
     clip_upload::CLIP_UPLOAD,
     voice_messages::VOICE_MESSAGES,
+    port_media::BETTER_AUDIO_PLAYER,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what

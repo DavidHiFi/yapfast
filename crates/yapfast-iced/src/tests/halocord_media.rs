@@ -41,6 +41,20 @@ fn sharper_pictures_set_how_pictures_are_asked_for() {
     assert_eq!(image_quality(), Quality::Off);
 }
 
+/// Better audio player: its page switch turns the voice message player for
+/// plain sounds on and off.
+#[test]
+fn better_audio_player_follows_its_switch() {
+    use yapfast_core::yapfast_discord::halocord::audio_player::audio_player;
+
+    let (mut app, _folder) = preview();
+    assert!(!audio_player());
+    turn_on(&mut app, halocord::BETTER_AUDIO_PLAYER, true);
+    assert!(audio_player());
+    turn_on(&mut app, halocord::BETTER_AUDIO_PLAYER, false);
+    assert!(!audio_player());
+}
+
 /// TIDAL links: a message with a TIDAL link gets a button while the plugin
 /// is on, and a message with none, or a deleted one, doesn't.
 #[test]
