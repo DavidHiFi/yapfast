@@ -14,7 +14,8 @@ use yapfast_core::{
 };
 
 use super::{
-    Area, Event, Kept, Kind, Plugin, Setting, gif_transfer, kept::off, lyrics_status, song_buttons,
+    Area, Event, Kept, Kind, Plugin, Setting, better_sessions, gif_transfer, kept::off,
+    lyrics_status, song_buttons,
 };
 use crate::{
     app::{App, Message},
@@ -31,6 +32,7 @@ pub mod ids {
     pub const EXPRESSION_CLONER: &str = "expression-cloner";
     pub const PROFILE_COPY_BUTTON: &str = "profile-copy-button";
     pub const LYRICS_STATUS: &str = "lyrics-status";
+    pub const BETTER_SESSIONS: &str = "better-sessions";
 }
 
 /// The area of a media plugin, or none when `id` isn't one of them.
@@ -41,6 +43,7 @@ pub fn area(id: &str) -> Option<Area> {
         }
         ids::GIF_TRANSFER | ids::EXPRESSION_CLONER | ids::PROFILE_COPY_BUTTON => Some(Area::Chat),
         ids::LYRICS_STATUS => Some(Area::Status),
+        ids::BETTER_SESSIONS => Some(Area::Other),
         _ => None,
     }
 }
@@ -64,6 +67,8 @@ pub enum Media {
     /// synced lines with the millisecond each begins at, none when it has
     /// none).
     LyricsTick,
+    /// Better sessions: half a minute went by.
+    SessionsBeat,
     LyricsFetched {
         artist: String,
         title: String,
@@ -104,6 +109,7 @@ pub fn update(app: &mut App, media: Media) -> Task<Message> {
         }
         Media::ProfileCopied(_, Err(words)) => say(app, &words),
         Media::LyricsTick => lyrics_status::tick(app),
+        Media::SessionsBeat => better_sessions::beat(app),
         Media::LyricsFetched {
             artist,
             title,

@@ -2656,6 +2656,29 @@ impl Discord {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// The devices this account is logged in on, each as its id and a short
+    /// description such as "Discord Client on Windows, Berlin, Germany".
+    pub async fn login_sessions(&self) -> Result<Vec<(String, String)>> {
+        let answer = self.api.login_sessions().await?;
+        let sessions = answer["user_sessions"].as_array().cloned().unwrap_or_default();
+        Ok(sessions
+            .iter()
+            .filter_map(|session| {
+                let id = session["id_hash"].as_str()?.to_owned();
+                let info = &session["client_info"];
+                let part = |key: &str| info[key].as_str().filter(|text| !text.is_empty());
+                let mut label = part("platform").unwrap_or("A device").to_owned();
+                if let Some(os) = part("os") {
+                    label = format!("{label} on {os}");
+                }
+                if let Some(place) = part("location") {
+                    label = format!("{label}, {place}");
+                }
+                Some((id, label))
+            })
+            .collect())
+    }
+
     /// Accepts a message request, or ignores it. The DM list changes when
     /// Discord confirms it.
     pub async fn answer_request(&self, channel: &str, accept: bool) -> Result<()> {

@@ -194,3 +194,18 @@ fn lyrics_status_ticks_only_while_on() {
     turn_on(&mut app, halocord::LYRICS_STATUS, false);
     assert!(lyrics_subscription(&app).is_none(), "off again");
 }
+
+/// Better sessions: the beat runs only while the plugin is on, and a beat
+/// asks the account's Discord for its devices.
+#[test]
+fn better_sessions_beat_only_while_on() {
+    use crate::halocord::{Event, Media, sessions_subscription, update};
+
+    let (mut app, _folder) = preview();
+    assert!(sessions_subscription(&app).is_none(), "off");
+    turn_on(&mut app, halocord::BETTER_SESSIONS, true);
+    assert!(sessions_subscription(&app).is_some(), "on");
+    let _ = update(&mut app, Event::Media(Media::SessionsBeat));
+    turn_on(&mut app, halocord::BETTER_SESSIONS, false);
+    assert!(sessions_subscription(&app).is_none(), "off again");
+}

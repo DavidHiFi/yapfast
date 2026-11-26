@@ -150,6 +150,11 @@ whole list to carry across.
   (`Media::LyricsFetched`) and sets the line now sung as the presence-only status line of
   `crates/yapfast-discord/src/halocord/presence.rs` (`set_animated`), never Discord's saved
   custom status.
+- `crates/yapfast-iced/src/halocord/better_sessions.rs`: Better sessions. A half-minute beat
+  (`app/subscription.rs` adds it while the plugin is on) sends `Action::CheckLoginSessions` at
+  the chosen pace; `crates/yapfast-core/src/application/login_sessions.rs` asks Discord for
+  `GET /auth/sessions` (`DiscordCommand::LoginSessions`), remembers the first answer and puts
+  a notice up for each later device. Discord can't name a session, so none is offered.
 - `crates/yapfast-discord/src/halocord/image_quality.rs`: Sharper pictures' setting and the
   size `scaled_url` asks Discord's media server for.
 - `crates/yapfast-core/src/halocord/toast_notifications.rs`: Notification filter's hook, which

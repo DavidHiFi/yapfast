@@ -644,6 +644,19 @@ pub(super) fn command(
         }
         return None;
     }
+    if let Command::Discord(DiscordCommand::LoginSessions) = command {
+        if let Ok(discord) = discord {
+            let (discord, events) = (discord.clone(), events.clone());
+            tokio::spawn(async move {
+                let result = discord
+                    .login_sessions()
+                    .await
+                    .map_err(|error| error.to_string());
+                let _ = events.send(Event::LoginSessions(result));
+            });
+        }
+        return None;
+    }
     if let Command::Discord(DiscordCommand::AnswerRequest { room, accept }) = command {
         match (discord, discord::parse_room(&room)) {
             (Ok(discord), Some((_, channel))) => {

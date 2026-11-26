@@ -29,6 +29,7 @@ mod cosmetics;
 mod discord_account;
 mod ephemeral;
 mod expression_cloner;
+mod login_sessions;
 mod profile_copy;
 mod forum;
 mod gifs;
@@ -599,6 +600,9 @@ pub struct AppState {
     /// What the Discord account shows it's doing, on this device and its
     /// others, as its own profile shows it.
     pub discord_activities: chat::Activities,
+    /// The ids of the devices the Discord account was last seen logged in
+    /// on; none until the first look.
+    pub login_sessions_seen: Option<Vec<String>>,
     /// How loud the Discord account's soundboard plays, as Discord keeps
     /// it: from 0 to 100, on its slider's curve.
     pub soundboard_volume: f32,
@@ -2679,6 +2683,9 @@ pub enum Action {
     SyncDiscordReads(bool),
     /// Accept the selected Discord message request, or ignore it.
     AnswerRequest(bool),
+    /// Ask Discord which devices the account is logged in on, to tell of a
+    /// new one.
+    CheckLoginSessions,
     /// Show the profile of a member of the selected room, as a card beside
     /// the member list or large.
     ShowProfile {
@@ -4639,6 +4646,7 @@ impl Application {
                 vec![]
             }
             Action::AnswerRequest(accept) => self.answer_request(accept),
+            Action::CheckLoginSessions => self.check_login_sessions(),
             Action::Voice(voice::Command::Join(id)) => self.dispatch(Action::RequestJoinVoice(id)),
             Action::Voice(command) => self.voice_command(command),
             Action::UnmuteOnJoin => self.voice_command_quietly(voice::Command::Mute(false)),
@@ -5196,6 +5204,7 @@ impl Application {
                     self.state.notice = Some(format!("Couldn't save your server folders: {error}"));
                 }
             }
+            Event::LoginSessions(result) => self.login_sessions_found(result),
             Event::StatusSet(result) => {
                 if let Err(error) = result {
                     self.state.notice = Some(format!("Couldn't change your status: {error}"));

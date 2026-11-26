@@ -840,6 +840,12 @@ impl Api {
         self.json(self.request(Method::GET, &path)).await
     }
 
+    /// The devices this account is logged in on, as Discord's "Devices"
+    /// settings page lists them: `{user_sessions: [{id_hash, client_info}]}`.
+    pub async fn login_sessions(&self) -> Result<Value> {
+        self.json(self.request(Method::GET, "/auth/sessions")).await
+    }
+
     /// Accepts a message request, which makes it an ordinary DM.
     pub async fn accept_request(&self, channel: &str) -> Result<()> {
         let path = format!("/channels/{channel}/recipients/@me");
