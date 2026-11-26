@@ -2230,10 +2230,12 @@ impl<'a> View<'a> {
             Some(custom) => faded(custom, opacity),
             None => themed_ink.map_or(stock_color, |colour| faded(colour, opacity)),
         };
+        // HaloCord's Disguise (docs/halocord.md): the name you gave them.
+        let shown = crate::halocord::disguised(self.cx, &look.id, &look.name);
         let marked = self.cx.themes.marked(
             &theme.id,
             yapfast_core::themes::chrome::Place::Member,
-            &look.name,
+            &shown,
         );
         // A theme's mark by the member's group, such as `@` and `+`.
         let marked = match mark {

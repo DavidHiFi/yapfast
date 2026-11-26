@@ -92,6 +92,36 @@ pub fn fake_deafened() -> bool {
     FAKE_DEAF.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// HaloCord's Platform emulator: the app this account says it signs in from,
+/// as the `os` and `browser` of the identify properties. None is Yapfast's own.
+static PLATFORM: RwLock<Option<(&'static str, &'static str)>> = RwLock::new(None);
+
+/// The apps Platform emulator offers, as (name, `os`, `browser`).
+pub const PLATFORMS: [(&str, &str, &str); 8] = [
+    ("Windows", "Windows", "Discord Client"),
+    ("Linux", "Linux", "Discord Client"),
+    ("macOS", "Mac OS X", "Discord Client"),
+    ("Android", "Android", "Discord Android"),
+    ("iPhone", "iOS", "Discord iOS"),
+    ("Xbox", "Xbox", "Discord Embedded"),
+    ("PlayStation", "PlayStation", "Discord Embedded"),
+    ("Web", "Web", "Discord Web"),
+];
+
+/// Signs in as `PLATFORMS[at]` from the next connection on, or as Yapfast
+/// itself for `None` or a place past the list.
+pub fn set_platform(at: Option<usize>) {
+    let chosen = at
+        .and_then(|at| PLATFORMS.get(at))
+        .map(|&(_, os, browser)| (os, browser));
+    *PLATFORM.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = chosen;
+}
+
+/// The `os` and `browser` to identify with, when a platform is chosen.
+pub fn platform() -> Option<(&'static str, &'static str)> {
+    *PLATFORM.read().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 /// HaloCord's Show song name: whether a Spotify listener's line under their
 /// name shows the song.
 #[cfg(not(test))]

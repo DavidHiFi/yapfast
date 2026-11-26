@@ -76,6 +76,7 @@ pub fn area(id: &str) -> Area {
         | id::NOTIFICATION_TITLE
         | id::FAVORITE_ANYTHING
         | id::SHOW_BADGES
+        | id::NO_BULLETS
         | "fake-dms"
         | "message-logger" => Area::Chat,
         id::COPY_MENTION
@@ -108,7 +109,9 @@ pub fn area(id: &str) -> Area {
         | id::SHOW_SONG_NAME
         | id::SHOW_CONNECTIONS
         | id::LAST_ONLINE
-        | id::USER_COLORS => Area::Members,
+        | id::USER_COLORS
+        | id::DISGUISE
+        | id::FAKE_CONNECTIONS => Area::Members,
         id::PLAIN_FOLDER
         | id::INVITE_DEFAULTS
         | id::NO_PENDING_COUNT
@@ -116,7 +119,7 @@ pub fn area(id: &str) -> Area {
         | id::KEEP_CHANNEL
         | id::SERVER_COUNTS
         | id::SERVER_SIDEBAR => Area::Servers,
-        "custom-rpc" | "animated-status" => Area::Status,
+        "custom-rpc" | "animated-status" | id::PLATFORM_EMULATOR => Area::Status,
         _ => Area::Other,
     }
 }

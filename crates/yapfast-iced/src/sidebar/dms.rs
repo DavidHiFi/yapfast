@@ -56,10 +56,12 @@ impl<'a> super::View<'a> {
                 room.typing
                     .then(|| (crate::theme::rgb(row_ground), Point::new(20.0, 20.0))),
             );
+        // HaloCord's Disguise (docs/halocord.md): the name you gave them.
+        let shown = crate::halocord::dm_disguised(self.cx, &room.id, &room.name);
         let marked = self.cx.themes.marked(
             &theme.id,
             yapfast_core::themes::chrome::Place::Channel,
-            &room.name,
+            &shown,
         );
         let mut name = row![
             self.cx.person_name(

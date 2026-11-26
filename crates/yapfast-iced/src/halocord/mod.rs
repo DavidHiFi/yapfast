@@ -34,6 +34,7 @@ mod buttons;
 mod chat;
 mod chat_badges;
 mod clicks;
+mod disguise;
 pub mod deck;
 mod fake_dialog;
 mod folder_side;
@@ -42,6 +43,7 @@ mod last_online;
 mod members;
 mod menus;
 mod messages;
+mod port_misc;
 mod presence;
 mod rail_top;
 mod servers;
@@ -63,6 +65,8 @@ pub use chat::{
 };
 pub use chat_badges::{badge_pictures, chat_badges, note_badges};
 pub use clicks::{Clicks, click_keys, click_row};
+pub use disguise::{dm_disguised, disguised};
+pub use port_misc::fake_connections;
 pub use fake_dialog::{FakeDialog, FakeEvent, view as fake_view};
 pub use folder_side::{folder_pressed, home_picked, server_picked, server_sidebar};
 use kept::off;
@@ -102,6 +106,10 @@ pub(crate) use buttons::{close_dm_actions, read_all_actions};
 pub use chat::{Fill, chat_buttons_hidden, counter_words};
 #[cfg(test)]
 pub use clicks::presses_so_far;
+#[cfg(test)]
+pub use disguise::{clean as disguise_clean, disguise_of};
+#[cfg(test)]
+pub use port_misc::parse_connections;
 #[cfg(test)]
 pub use members::member_totals;
 #[cfg(test)]
@@ -185,6 +193,11 @@ pub mod id {
     pub const SERVER_COUNTS: &str = "server-list-indicators";
     pub const SERVER_SIDEBAR: &str = "server-sidebar";
     pub const FOLLOW_MAJORITY: &str = "follow-majority";
+    // port-misc
+    pub const NO_BULLETS: &str = "no-bullet-points";
+    pub const PLATFORM_EMULATOR: &str = "platform-emulator";
+    pub const DISGUISE: &str = "disguise";
+    pub const FAKE_CONNECTIONS: &str = "fake-connections";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -259,6 +272,11 @@ pub static PLUGINS: &[Plugin] = &[
     rail_top::SERVER_COUNTS,
     folder_side::SERVER_SIDEBAR,
     voice::FOLLOW_MAJORITY,
+    // port-misc
+    port_misc::NO_BULLETS,
+    port_misc::PLATFORM_EMULATOR,
+    disguise::DISGUISE,
+    port_misc::FAKE_CONNECTIONS,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what
@@ -323,6 +341,9 @@ pub enum Event {
     /// Custom user colours: the clipboard's text, read for this person's
     /// "Hex from clipboard".
     UserColorHex(String, Option<String>),
+    /// Disguise: the clipboard's text, read for this person's "Name from
+    /// clipboard".
+    DisguiseName(String, Option<String>),
 }
 
 /// Carries out a plugin's message.
@@ -353,6 +374,9 @@ pub fn update(app: &mut crate::app::App, event: Event) -> iced::Task<crate::app:
         Event::OpenSong(address) => crate::browser::open(&address),
         Event::UserColorHex(person, text) => {
             user_colors::from_clipboard(app, &person, text.as_deref());
+        }
+        Event::DisguiseName(person, text) => {
+            disguise::from_clipboard(app, &person, text.as_deref());
         }
     }
     iced::Task::none()
