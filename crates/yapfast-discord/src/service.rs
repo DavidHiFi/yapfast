@@ -1779,6 +1779,8 @@ impl Discord {
         if sent.is_err() {
             self.discard(&uploads).await;
         }
+        let names: Vec<&str> = uploads.iter().map(|upload| upload.filename.as_str()).collect();
+        crate::halocord::staged::forget(&names);
         let value = sent?;
         self.write_names().learn_message(server(guild), &value);
         message::parse(&value).ok_or_else(|| anyhow!("could not understand Discord's answer"))

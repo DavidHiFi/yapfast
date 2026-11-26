@@ -209,3 +209,121 @@ fn better_sessions_beat_only_while_on() {
     turn_on(&mut app, halocord::BETTER_SESSIONS, false);
     assert!(sessions_subscription(&app).is_none(), "off again");
 }
+
+/// GIF maker, Clip upload and Voice messages: listed, off at first, and
+/// their buttons share the message box with the others.
+#[test]
+fn halocord_message_box_media_plugins_are_listed_and_off_at_first() {
+    use crate::halocord::{Area, PLUGINS, area};
+
+    for (id, wanted) in [
+        (halocord::GIF_MAKER, Area::Buttons),
+        (halocord::CLIP_UPLOAD, Area::Buttons),
+        (halocord::VOICE_MESSAGES, Area::Voice),
+    ] {
+        let plugin = place(id).expect("listed");
+        assert!(!PLUGINS[plugin].on_at_first, "{id} is off at first");
+        assert_eq!(area(id), Some(wanted), "{id}");
+    }
+}
+
+/// GIF maker: a picker closed without a choice does nothing, and a GIF that
+/// couldn't be made says why.
+#[test]
+fn halocord_gif_maker_says_why_it_could_not_make_a_gif() {
+    use crate::halocord::{Event, Media, update};
+
+    let (mut app, _folder) = preview();
+    turn_on(&mut app, halocord::GIF_MAKER, true);
+    let _ = update(&mut app, Event::Media(Media::GifPicked(Vec::new())));
+    assert_eq!(app.client.state().notice, None, "nothing picked");
+    let _ = update(
+        &mut app,
+        Event::Media(Media::GifMade(Err("Pick at least two pictures for a GIF.".into()))),
+    );
+    assert_eq!(
+        app.client.state().notice.as_deref(),
+        Some("Pick at least two pictures for a GIF.")
+    );
+}
+
+/// Clip upload: a video is marked as a clip only while "Send as a Discord
+/// clip" is on.
+#[test]
+fn halocord_clip_upload_marks_the_video_only_when_asked() {
+    use crate::halocord::{Event, Media, update};
+    use yapfast_core::yapfast_discord::halocord::staged::{self, Kind};
+
+    let (mut app, _folder) = preview();
+    turn_on(&mut app, halocord::CLIP_UPLOAD, true);
+    let _ = update(
+        &mut app,
+        Event::Media(Media::ClipPicked(Some("clip-test-plain.mp4".into()))),
+    );
+    assert_eq!(staged::kind_of("clip-test-plain.mp4"), None, "off, no mark");
+    let plugin = place(halocord::CLIP_UPLOAD).expect("the plugin");
+    changed(
+        &mut app.layout,
+        &mut app.client,
+        Change::Flag {
+            plugin,
+            setting: 0,
+            on: true,
+        },
+    );
+    let _ = update(
+        &mut app,
+        Event::Media(Media::ClipPicked(Some("folder/clip-test-marked.mp4".into()))),
+    );
+    assert_eq!(staged::kind_of("clip-test-marked.mp4"), Some(Kind::Clip));
+    let _ = update(&mut app, Event::Media(Media::ClipPicked(None)));
+    staged::forget(&["clip-test-marked.mp4"]);
+}
+
+/// Voice messages: no recording starts where nothing can be sent, a finished
+/// one is marked with its length and waveform, a failed one says why, and
+/// the half-second tick does nothing without a recording.
+#[test]
+fn halocord_voice_messages_mark_the_recording_and_say_when_it_failed() {
+    use crate::halocord::{Event, Media, update, voice_cancel, voice_elapsed, voice_subscription};
+    use yapfast_core::{
+        voice_recording::{FILE_NAME, Recorded},
+        yapfast_discord::halocord::staged::{self, Kind},
+    };
+
+    yapfast_core::silence_audio();
+    let (mut app, _folder) = preview();
+    turn_on(&mut app, halocord::VOICE_MESSAGES, true);
+    assert!(voice_subscription(&app).is_none(), "nothing recording");
+    let _ = update(&mut app, Event::Media(Media::VoiceTick));
+    let _ = update(&mut app, Event::Media(Media::VoiceToggle));
+    assert!(voice_elapsed().is_none(), "a preview can't send");
+    assert!(app.client.state().notice.is_some(), "it says so");
+    let _ = update(
+        &mut app,
+        Event::Media(Media::VoiceMade(Err(
+            "That was too short. Hold on a bit longer.".into()
+        ))),
+    );
+    assert_eq!(
+        app.client.state().notice.as_deref(),
+        Some("That was too short. Hold on a bit longer.")
+    );
+    let _ = update(
+        &mut app,
+        Event::Media(Media::VoiceMade(Ok(Recorded {
+            path: "folder/voice-message.ogg".into(),
+            seconds: 3.0,
+            waveform: "AAEC".into(),
+        }))),
+    );
+    assert_eq!(
+        staged::kind_of(FILE_NAME),
+        Some(Kind::Voice {
+            seconds: 3.0,
+            waveform: "AAEC".into()
+        })
+    );
+    staged::forget(&[FILE_NAME]);
+    voice_cancel();
+}

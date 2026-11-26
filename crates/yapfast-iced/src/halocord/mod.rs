@@ -37,7 +37,11 @@ mod clicks;
 pub mod deck;
 mod expression_cloner;
 mod better_sessions;
+mod clip_upload;
+mod gif_maker;
 mod lyrics_status;
+mod media_buttons;
+mod voice_messages;
 mod profile_copy;
 mod fake_dialog;
 mod folder_side;
@@ -94,6 +98,10 @@ pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, messag
 pub use rail_top::rail_top;
 pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_request_badge};
 pub use better_sessions::subscription as sessions_subscription;
+pub use media_buttons::buttons as media_row;
+pub use voice_messages::subscription as voice_subscription;
+#[cfg(test)]
+pub use voice_messages::{cancel as voice_cancel, elapsed as voice_elapsed};
 pub use lyrics_status::{playing as lyrics_song, subscription as lyrics_subscription};
 pub use port_media::message_buttons as song_buttons;
 pub use port_media::{Media, ids::*, tidal_links};
@@ -278,6 +286,9 @@ pub static PLUGINS: &[Plugin] = &[
     profile_copy::PROFILE_COPY_BUTTON,
     lyrics_status::LYRICS_STATUS,
     better_sessions::BETTER_SESSIONS,
+    gif_maker::GIF_MAKER,
+    clip_upload::CLIP_UPLOAD,
+    voice_messages::VOICE_MESSAGES,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what

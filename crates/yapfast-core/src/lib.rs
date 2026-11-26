@@ -100,6 +100,9 @@ pub mod voice;
 pub mod voice_demo;
 #[cfg(feature = "discord")]
 mod voice_message;
+// HaloCord's Voice messages: records the microphone into the file.
+#[cfg(feature = "discord")]
+pub mod voice_recording;
 pub mod voice_roster;
 pub mod volume;
 pub mod zoom;

@@ -14,8 +14,8 @@ use yapfast_core::{
 };
 
 use super::{
-    Area, Event, Kept, Kind, Plugin, Setting, better_sessions, gif_transfer, kept::off,
-    lyrics_status, song_buttons,
+    Area, Event, Kept, Kind, Plugin, Setting, better_sessions, clip_upload, gif_maker,
+    gif_transfer, kept::off, lyrics_status, song_buttons, voice_messages,
 };
 use crate::{
     app::{App, Message},
@@ -33,6 +33,9 @@ pub mod ids {
     pub const PROFILE_COPY_BUTTON: &str = "profile-copy-button";
     pub const LYRICS_STATUS: &str = "lyrics-status";
     pub const BETTER_SESSIONS: &str = "better-sessions";
+    pub const GIF_MAKER: &str = "gif-maker";
+    pub const CLIP_UPLOAD: &str = "clip-upload";
+    pub const VOICE_MESSAGES: &str = "voice-messages";
 }
 
 /// The area of a media plugin, or none when `id` isn't one of them.
@@ -42,6 +45,8 @@ pub fn area(id: &str) -> Option<Area> {
             Some(Area::Chat)
         }
         ids::GIF_TRANSFER | ids::EXPRESSION_CLONER | ids::PROFILE_COPY_BUTTON => Some(Area::Chat),
+        ids::GIF_MAKER | ids::CLIP_UPLOAD => Some(Area::Buttons),
+        ids::VOICE_MESSAGES => Some(Area::Voice),
         ids::LYRICS_STATUS => Some(Area::Status),
         ids::BETTER_SESSIONS => Some(Area::Other),
         _ => None,
@@ -69,6 +74,19 @@ pub enum Media {
     LyricsTick,
     /// Better sessions: half a minute went by.
     SessionsBeat,
+    /// GIF maker: its button pressed, the pictures picked (none when the
+    /// window was closed), and the GIF made, or why not.
+    GifMake,
+    GifPicked(Vec<std::path::PathBuf>),
+    GifMade(Result<std::path::PathBuf, String>),
+    /// Clip upload: its button pressed, and the video picked.
+    ClipPick,
+    ClipPicked(Option<std::path::PathBuf>),
+    /// Voice messages: its button pressed, half a second of recording went
+    /// by, and the recording made, or why not.
+    VoiceToggle,
+    VoiceTick,
+    VoiceMade(Result<yapfast_core::voice_recording::Recorded, String>),
     LyricsFetched {
         artist: String,
         title: String,
@@ -82,7 +100,7 @@ pub fn message(media: Media) -> Message {
 }
 
 /// Says `words` in the notice banner.
-fn say(app: &mut App, words: &str) -> Task<Message> {
+pub(super) fn say(app: &mut App, words: &str) -> Task<Message> {
     app.client.dispatch(Action::ShowNotice(words.to_owned()));
     app.sync()
 }
@@ -110,6 +128,15 @@ pub fn update(app: &mut App, media: Media) -> Task<Message> {
         Media::ProfileCopied(_, Err(words)) => say(app, &words),
         Media::LyricsTick => lyrics_status::tick(app),
         Media::SessionsBeat => better_sessions::beat(app),
+        Media::GifMake => gif_maker::pick(),
+        Media::GifPicked(paths) if paths.is_empty() => Task::none(),
+        Media::GifPicked(paths) => gif_maker::make(app, paths),
+        Media::GifMade(made) => gif_maker::made(app, made),
+        Media::ClipPick => clip_upload::pick(),
+        Media::ClipPicked(path) => clip_upload::picked(app, path),
+        Media::VoiceToggle => voice_messages::toggle(app),
+        Media::VoiceTick => voice_messages::tick(app),
+        Media::VoiceMade(made) => voice_messages::made(app, made),
         Media::LyricsFetched {
             artist,
             title,

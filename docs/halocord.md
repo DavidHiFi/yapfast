@@ -155,6 +155,30 @@ whole list to carry across.
   the chosen pace; `crates/yapfast-core/src/application/login_sessions.rs` asks Discord for
   `GET /auth/sessions` (`DiscordCommand::LoginSessions`), remembers the first answer and puts
   a notice up for each later device. Discord can't name a session, so none is offered.
+- `crates/yapfast-iced/src/halocord/media_buttons.rs`: the GIF maker, Clip upload and Voice
+  messages buttons before the message box's own. `composer.rs` hands the box's buttons to
+  `halocord::media_row` after `timestamp_button`; each plugin's `button` shows only while it
+  is on, in a Discord room where `can_attach()` is true (Voice messages keeps its stop button
+  while recording).
+- `crates/yapfast-iced/src/halocord/gif_maker.rs`: GIF maker. The button opens a picture
+  picker (`rfd`); the pictures are joined off the window's thread by `image`'s GIF encoder
+  into a looping GIF in a folder of its own under the temporary one, then `Action::Stage`
+  adds it to the message. The first picture sets the size.
+- `crates/yapfast-iced/src/halocord/clip_upload.rs`: Clip upload. The button opens a video
+  picker and stages the file (the room's size limit is checked by `Action::Stage` as for any
+  file). With "Send as a Discord clip" on it first calls `staged::mark(name, Kind::Clip)`.
+- `crates/yapfast-iced/src/halocord/voice_messages.rs` and
+  `crates/yapfast-core/src/voice_recording.rs`: Voice messages. The button starts a
+  `Recorder` (default microphone, 20 ms Opus packets on a thread of its own, at most five
+  minutes) and stops it; a half-second tick (`app/subscription.rs`, only while recording)
+  picks up one that ended by itself. The file is Ogg Opus; it is staged after
+  `staged::mark("voice-message.ogg", Kind::Voice { seconds, waveform })`.
+- `crates/yapfast-discord/src/halocord/staged.rs`: what a staged file is to be sent as, by
+  its name (a clip, or a voice message with its length and waveform). `api.rs` reads it in
+  `upload` (`is_clip`), `attachments` (`is_clip`, `duration_secs`, `waveform`) and `send`
+  (the voice message flag, 1 << 13); `service.rs` forgets the names once the message went.
+- `crates/yapfast-discord/src/halocord/ogg_opus.rs`: the Ogg Opus writer (`OpusHead` and
+  `OpusTags` pages, lacing, CRC) and Discord's waveform (up to 256 peak bytes, base64).
 - `crates/yapfast-discord/src/halocord/image_quality.rs`: Sharper pictures' setting and the
   size `scaled_url` asks Discord's media server for.
 - `crates/yapfast-core/src/halocord/toast_notifications.rs`: Notification filter's hook, which
