@@ -3,18 +3,19 @@
 //! live here, so the shared id list stays as it was.
 
 use iced::{
-    Element,
+    Element, Task,
     widget::{column, row},
 };
 use yapfast_core::{
+    application::Action,
     chat::ChatMessage,
     halocord::toast_notifications,
     yapfast_discord::halocord::image_quality::{Quality, set_image_quality},
 };
 
-use super::{Area, Event, Kept, Kind, Plugin, Setting, kept::off, song_buttons};
+use super::{Area, Event, Kept, Kind, Plugin, Setting, gif_transfer, kept::off, song_buttons};
 use crate::{
-    app::Message,
+    app::{App, Message},
     controls::{Kind as Look, action},
     ctx::Ctx,
 };
@@ -24,6 +25,7 @@ pub mod ids {
     pub const FIX_IMAGES_QUALITY: &str = "fix-images-quality";
     pub const TIDAL_EMBEDS: &str = "tidal-embeds";
     pub const TOAST_NOTIFICATIONS: &str = "toast-notifications";
+    pub const GIF_TRANSFER: &str = "gif-transfer";
 }
 
 /// The area of a media plugin, or none when `id` isn't one of them.
@@ -32,7 +34,57 @@ pub fn area(id: &str) -> Option<Area> {
         ids::FIX_IMAGES_QUALITY | ids::TIDAL_EMBEDS | ids::TOAST_NOTIFICATIONS => {
             Some(Area::Chat)
         }
+        ids::GIF_TRANSFER => Some(Area::Chat),
         _ => None,
+    }
+}
+
+/// The media plugins' own messages, carried by `Event::Media`.
+#[derive(Clone, Debug)]
+pub enum Media {
+    /// GIF transfer: Export and Import pressed in the Favorites view, the
+    /// text of the file picked (none when the window was closed, an inner
+    /// none when it couldn't be read), and whether the file was saved.
+    GifExport,
+    GifImport,
+    GifImportRead(Option<Option<String>>),
+    GifExported(Option<bool>),
+}
+
+/// A media plugin's message as the window's.
+pub fn message(media: Media) -> Message {
+    Message::HaloCord(Event::Media(media))
+}
+
+/// Says `words` in the notice banner.
+fn say(app: &mut App, words: &str) -> Task<Message> {
+    app.client.dispatch(Action::ShowNotice(words.to_owned()));
+    app.sync()
+}
+
+/// Carries out a media plugin's message.
+pub fn update(app: &mut App, media: Media) -> Task<Message> {
+    match media {
+        Media::GifExport => {
+            let favorites = app.client.state().favorite_gifs.clone().unwrap_or_default();
+            if favorites.is_empty() {
+                return say(app, "You have no Favorite GIFs to save yet.");
+            }
+            gif_transfer::export(&favorites)
+        }
+        Media::GifImport => gif_transfer::import(),
+        Media::GifExported(None) => Task::none(),
+        Media::GifExported(Some(true)) => say(app, "Saved your Favorite GIFs to a file."),
+        Media::GifExported(Some(false)) => say(app, "Couldn't save the file there. Try another folder."),
+        Media::GifImportRead(None) => Task::none(),
+        Media::GifImportRead(Some(None)) => say(app, "Couldn't read that file."),
+        Media::GifImportRead(Some(Some(text))) => match gif_transfer::read(&text) {
+            Some(gifs) => {
+                app.client.dispatch(Action::ImportFavoriteGifs(gifs));
+                app.sync()
+            }
+            None => say(app, "That file isn't a list of GIFs."),
+        },
     }
 }
 
@@ -71,6 +123,16 @@ pub const TIDAL_EMBEDS: Plugin = Plugin {
             unless_changed: true,
         },
     }],
+    apply: |_, _| {},
+    hooks: None,
+};
+
+pub const GIF_TRANSFER: Plugin = Plugin {
+    id: ids::GIF_TRANSFER,
+    name: "GIF transfer",
+    about: "Export and Import by the search field in the GIF picker's Favorites: save every Favorite GIF to a file, or add those of a file you saved, skipping the ones you already have.",
+    on_at_first: false,
+    settings: &[],
     apply: |_, _| {},
     hooks: None,
 };

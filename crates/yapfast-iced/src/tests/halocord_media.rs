@@ -3,7 +3,7 @@
 use super::preview;
 use crate::{
     app::App,
-    halocord::{Change, changed, id, place},
+    halocord::{self, Change, changed, place},
 };
 
 /// Switches a plugin on, as its switch on the page does.
@@ -24,9 +24,9 @@ fn sharper_pictures_set_how_pictures_are_asked_for() {
 
     let (mut app, _folder) = preview();
     assert_eq!(image_quality(), Quality::Off);
-    turn_on(&mut app, id::FIX_IMAGES_QUALITY, true);
+    turn_on(&mut app, halocord::FIX_IMAGES_QUALITY, true);
     assert_eq!(image_quality(), Quality::Sharp);
-    let plugin = place(id::FIX_IMAGES_QUALITY).expect("the plugin");
+    let plugin = place(halocord::FIX_IMAGES_QUALITY).expect("the plugin");
     changed(
         &mut app.layout,
         &mut app.client,
@@ -37,7 +37,7 @@ fn sharper_pictures_set_how_pictures_are_asked_for() {
         },
     );
     assert_eq!(image_quality(), Quality::Original);
-    turn_on(&mut app, id::FIX_IMAGES_QUALITY, false);
+    turn_on(&mut app, halocord::FIX_IMAGES_QUALITY, false);
     assert_eq!(image_quality(), Quality::Off);
 }
 
@@ -54,7 +54,7 @@ fn tidal_links_get_a_play_button() {
     });
     let message = |app: &App| (*app.client.state().messages[0]).clone();
     assert!(song_buttons(app.ctx(), &message(&app)).is_none(), "off");
-    turn_on(&mut app, id::TIDAL_EMBEDS, true);
+    turn_on(&mut app, halocord::TIDAL_EMBEDS, true);
     assert!(
         song_buttons(app.ctx(), &message(&app)).is_some(),
         "a button"
@@ -64,5 +64,31 @@ fn tidal_links_get_a_play_button() {
             "no music here".into();
     });
     assert!(song_buttons(app.ctx(), &message(&app)).is_none(), "no link");
-    turn_on(&mut app, id::TIDAL_EMBEDS, false);
+    turn_on(&mut app, halocord::TIDAL_EMBEDS, false);
+}
+
+/// GIF transfer: Export and Import show by the field in the GIF picker's
+/// Favorites view only, while the plugin is on; a file that isn't a list of
+/// GIFs says so.
+#[test]
+fn gif_transfer_shows_its_buttons_in_favorites() {
+    use crate::halocord::{Event, Media, gif_buttons, update};
+    use yapfast_core::application::GifView;
+
+    let (mut app, _folder) = preview();
+    super::change(&mut app, |state| state.gifs.view = GifView::Favorites);
+    assert!(gif_buttons(app.ctx()).is_none(), "off");
+    turn_on(&mut app, halocord::GIF_TRANSFER, true);
+    assert!(gif_buttons(app.ctx()).is_some(), "on, in Favorites");
+    super::change(&mut app, |state| state.gifs.view = GifView::Home);
+    assert!(gif_buttons(app.ctx()).is_none(), "not in Favorites");
+    let _ = update(
+        &mut app,
+        Event::Media(Media::GifImportRead(Some(Some("junk".into())))),
+    );
+    assert_eq!(
+        app.client.state().notice.as_deref(),
+        Some("That file isn't a list of GIFs.")
+    );
+    turn_on(&mut app, halocord::GIF_TRANSFER, false);
 }

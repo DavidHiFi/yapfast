@@ -2022,6 +2022,12 @@ pub enum Action {
     StepImage(isize),
     CloseImage,
     DismissNotice,
+    /// Say this in the notice banner, until dismissed (a HaloCord plugin
+    /// telling what a file it read or wrote did).
+    ShowNotice(String),
+    /// GIF transfer: add these favourite GIFs after the account's, those it
+    /// has left out, and keep them all on Discord.
+    ImportFavoriteGifs(Vec<chat::FavoriteGif>),
     /// Load the page of history before the selected room's oldest loaded
     /// message, as the timeline does when scrolled near its top, unless one
     /// is on its way or the first message is loaded.
@@ -3886,6 +3892,11 @@ impl Application {
                 self.state.notice = None;
                 vec![]
             }
+            Action::ShowNotice(words) => {
+                self.state.notice = Some(words);
+                vec![]
+            }
+            Action::ImportFavoriteGifs(incoming) => self.import_favorite_gifs(incoming),
             Action::Jump(item) => self.jump(item, false),
             Action::JumpInRoom { room, item } => self.jump_in_room(room, item),
             Action::JumpToUnread => match self.state.first_unread.clone() {

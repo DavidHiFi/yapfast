@@ -127,6 +127,11 @@ whole list to carry across.
   a message with a TIDAL link that opens the TIDAL app or tidal.com; a playable embed can't be
   drawn natively) and Notification filter (Toast notifications; the pop-up's place, time and
   opacity are the system's, so only what may notify is kept).
+- `crates/yapfast-iced/src/halocord/gif_transfer.rs`: GIF transfer's Export and Import
+  buttons (shown by `picker/gifs.rs` in the Favorites view), the file's format and its
+  dialogs. `crates/yapfast-core/src/halocord/gif_transfer.rs` merges a file's GIFs into the
+  favourites (`Action::ImportFavoriteGifs`, which keeps them on Discord; `Action::ShowNotice`
+  says what a file did in the notice banner).
 - `crates/yapfast-discord/src/halocord/image_quality.rs`: Sharper pictures' setting and the
   size `scaled_url` asks Discord's media server for.
 - `crates/yapfast-core/src/halocord/toast_notifications.rs`: Notification filter's hook, which
@@ -447,6 +452,8 @@ Window (`yapfast-iced`):
   its own.
 - `picker/gifs.rs`: `gif_pick` asks `halocord::inserts_gif` whether a GIF goes into the
   message box (GIF paste swaps Shift's meaning), in place of reading Shift itself.
+  `gifs_view` asks `halocord::gif_buttons` for GIF transfer's Export and Import buttons
+  by the field in the Favorites view.
 - `composer.rs`: `composer_box` pushes one slot (the counter, or a `Space`) between the field and the emoji button.
   It also hands its buttons to `halocord::chat_buttons` (Hide chat buttons' arrow, before
   them, or alone while they're hidden), and the result to `halocord::timestamp_button`

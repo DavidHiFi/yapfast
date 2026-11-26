@@ -15,6 +15,7 @@ pub mod embedded_urls;
 pub mod fake_dms;
 pub mod favorite_anything;
 pub mod fix_file_extensions;
+pub mod gif_transfer;
 pub mod message_logger;
 pub mod new_user;
 pub mod notification_title;
