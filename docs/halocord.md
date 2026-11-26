@@ -132,6 +132,13 @@ whole list to carry across.
   dialogs. `crates/yapfast-core/src/halocord/gif_transfer.rs` merges a file's GIFs into the
   favourites (`Action::ImportFavoriteGifs`, which keeps them on Discord; `Action::ShowNotice`
   says what a file did in the notice banner).
+- `crates/yapfast-iced/src/halocord/expression_cloner.rs`: Expression cloner's "Clone to..."
+  rows (one per custom emoji of a message, and one on a sticker's menu, each with the servers
+  this account may add to as its submenu), their keys and the download from Discord's picture
+  hosts. `menus.rs` adds the rows and starts the download. `Media::Cloned` hands the picture to
+  `Action::CloneExpression`, which `crates/yapfast-core/src/application/expression_cloner.rs`
+  checks (the right to add there) and sends to Discord as the server's Emoji and Stickers
+  pages do.
 - `crates/yapfast-discord/src/halocord/image_quality.rs`: Sharper pictures' setting and the
   size `scaled_url` asks Discord's media server for.
 - `crates/yapfast-core/src/halocord/toast_notifications.rs`: Notification filter's hook, which

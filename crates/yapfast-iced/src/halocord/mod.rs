@@ -35,6 +35,7 @@ mod chat;
 mod chat_badges;
 mod clicks;
 pub mod deck;
+mod expression_cloner;
 mod fake_dialog;
 mod folder_side;
 mod gif_transfer;
@@ -268,6 +269,7 @@ pub static PLUGINS: &[Plugin] = &[
     port_media::TIDAL_EMBEDS,
     port_media::TOAST_NOTIFICATIONS,
     port_media::GIF_TRANSFER,
+    expression_cloner::EXPRESSION_CLONER,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what

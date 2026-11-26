@@ -293,6 +293,8 @@ mod discord_account;
 #[cfg(feature = "discord")]
 mod expressions;
 mod forwarding;
+#[cfg(feature = "discord")]
+mod halocord_expression_cloner;
 mod kept_pictures;
 #[cfg(feature = "discord")]
 mod links;

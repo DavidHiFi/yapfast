@@ -28,6 +28,7 @@ mod compose;
 mod cosmetics;
 mod discord_account;
 mod ephemeral;
+mod expression_cloner;
 mod forum;
 mod gifs;
 mod gift;
@@ -59,6 +60,7 @@ mod threads;
 
 pub use arrange::{Landing, MoveSync};
 pub use browse::{BrowseChannels, BrowsedChannel, BrowsedKind};
+pub use expression_cloner::Cloned;
 pub use channel_settings::{
     ChannelInput, ChannelSection, ChannelSettingsScreen, OverwriteConfirm, OverwriteRules,
     OverwriteState, Overwrites, channel_groups, channel_permission,
@@ -2028,6 +2030,12 @@ pub enum Action {
     /// GIF transfer: add these favourite GIFs after the account's, those it
     /// has left out, and keep them all on Discord.
     ImportFavoriteGifs(Vec<chat::FavoriteGif>),
+    /// Expression cloner: add this emoji or sticker, its picture already
+    /// downloaded, to a server this account may add them to.
+    CloneExpression {
+        server: String,
+        cloned: Cloned,
+    },
     /// Load the page of history before the selected room's oldest loaded
     /// message, as the timeline does when scrolled near its top, unless one
     /// is on its way or the first message is loaded.
@@ -3897,6 +3905,7 @@ impl Application {
                 vec![]
             }
             Action::ImportFavoriteGifs(incoming) => self.import_favorite_gifs(incoming),
+            Action::CloneExpression { server, cloned } => self.clone_expression(server, cloned),
             Action::Jump(item) => self.jump(item, false),
             Action::JumpInRoom { room, item } => self.jump_in_room(room, item),
             Action::JumpToUnread => match self.state.first_unread.clone() {

@@ -7,7 +7,7 @@ use iced::{
     widget::{column, row},
 };
 use yapfast_core::{
-    application::Action,
+    application::{Action, Cloned},
     chat::ChatMessage,
     halocord::toast_notifications,
     yapfast_discord::halocord::image_quality::{Quality, set_image_quality},
@@ -26,6 +26,7 @@ pub mod ids {
     pub const TIDAL_EMBEDS: &str = "tidal-embeds";
     pub const TOAST_NOTIFICATIONS: &str = "toast-notifications";
     pub const GIF_TRANSFER: &str = "gif-transfer";
+    pub const EXPRESSION_CLONER: &str = "expression-cloner";
 }
 
 /// The area of a media plugin, or none when `id` isn't one of them.
@@ -34,7 +35,7 @@ pub fn area(id: &str) -> Option<Area> {
         ids::FIX_IMAGES_QUALITY | ids::TIDAL_EMBEDS | ids::TOAST_NOTIFICATIONS => {
             Some(Area::Chat)
         }
-        ids::GIF_TRANSFER => Some(Area::Chat),
+        ids::GIF_TRANSFER | ids::EXPRESSION_CLONER => Some(Area::Chat),
         _ => None,
     }
 }
@@ -49,6 +50,8 @@ pub enum Media {
     GifImport,
     GifImportRead(Option<Option<String>>),
     GifExported(Option<bool>),
+    /// Expression cloner: the picture came down, for this server, or why not.
+    Cloned(String, Result<Cloned, String>),
 }
 
 /// A media plugin's message as the window's.
@@ -73,6 +76,11 @@ pub fn update(app: &mut App, media: Media) -> Task<Message> {
             gif_transfer::export(&favorites)
         }
         Media::GifImport => gif_transfer::import(),
+        Media::Cloned(server, Ok(cloned)) => {
+            app.client.dispatch(Action::CloneExpression { server, cloned });
+            app.sync()
+        }
+        Media::Cloned(_, Err(words)) => say(app, &words),
         Media::GifExported(None) => Task::none(),
         Media::GifExported(Some(true)) => say(app, "Saved your Favorite GIFs to a file."),
         Media::GifExported(Some(false)) => say(app, "Couldn't save the file there. Try another folder."),

@@ -92,3 +92,46 @@ fn gif_transfer_shows_its_buttons_in_favorites() {
     );
     turn_on(&mut app, halocord::GIF_TRANSFER, false);
 }
+
+/// Expression cloner: its rows join a message's menu only while the plugin is
+/// on and there's a server to add to; a picture that couldn't come down says
+/// so in the banner.
+#[test]
+fn expression_cloner_gives_rows_only_where_it_can_add() {
+    use crate::halocord::{Event, Media, message_rows, update};
+    use yapfast_core::chat::CustomEmoji;
+
+    let (mut app, _folder) = preview();
+    super::change(&mut app, |state| {
+        std::sync::Arc::make_mut(&mut std::sync::Arc::make_mut(&mut state.messages)[0]).emoji =
+            vec![CustomEmoji {
+                text: ":pog:".into(),
+                id: "123".into(),
+                animated: false,
+                usable: true,
+                picture: String::new(),
+            }];
+    });
+    let message = |app: &App| (*app.client.state().messages[0]).clone();
+    let labels = |app: &App| -> Vec<String> {
+        message_rows(app, &message(app))
+            .iter()
+            .map(|row| row.label.to_string())
+            .filter(|label| label.starts_with("Clone"))
+            .collect()
+    };
+    turn_on(&mut app, halocord::EXPRESSION_CLONER, true);
+    assert!(
+        labels(&app).is_empty(),
+        "no server of this account takes an emoji"
+    );
+    let _ = update(
+        &mut app,
+        Event::Media(Media::Cloned("discord:1".into(), Err("The download stopped.".into()))),
+    );
+    assert_eq!(
+        app.client.state().notice.as_deref(),
+        Some("The download stopped.")
+    );
+    turn_on(&mut app, halocord::EXPRESSION_CLONER, false);
+}

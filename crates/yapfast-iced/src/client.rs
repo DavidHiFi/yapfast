@@ -110,6 +110,12 @@ impl Client {
             .and_then(|room| self.app.server_owner(room))
     }
 
+    /// The Discord servers this account may add an emoji or sticker to, as
+    /// `(server, name)`.
+    pub fn expression_servers(&self) -> Vec<(String, String)> {
+        self.app.expression_servers()
+    }
+
     /// The backend's events once it has started; the window receives them
     /// on its executor and hands each to [`Client::apply`].
     pub fn take_events(&mut self) -> Option<UnboundedReceiver<Event>> {
