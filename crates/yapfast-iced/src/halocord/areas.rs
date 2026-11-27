@@ -77,7 +77,10 @@ pub fn area(id: &str) -> Area {
         | id::FAVORITE_ANYTHING
         | id::SHOW_BADGES
         | "fake-dms"
-        | "message-logger" => Area::Chat,
+        | "message-logger"
+        // port-messages
+        | id::BETTER_FORMATTING
+        | id::REACTION_LOGGER => Area::Chat,
         id::COPY_MENTION
         | id::COPY_MEDIA_LINK
         | id::COPY_FILE_TEXT
@@ -88,7 +91,8 @@ pub fn area(id: &str) -> Area {
         | id::COPY_PROFILE_COLORS
         | id::FIND_REPLY
         | id::SEARCH_MENU
-        | id::SONG_LINK => Area::Menus,
+        | id::SONG_LINK
+        | id::DOWNLOAD_ALL => Area::Menus,
         id::USER_AREA
         | id::RESTART
         | id::READ_ALL

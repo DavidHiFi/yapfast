@@ -52,6 +52,7 @@ mod members;
 mod menus;
 mod messages;
 mod port_media;
+mod port_messages;
 mod presence;
 mod rail_top;
 mod servers;
@@ -203,6 +204,10 @@ pub mod id {
     pub const SERVER_COUNTS: &str = "server-list-indicators";
     pub const SERVER_SIDEBAR: &str = "server-sidebar";
     pub const FOLLOW_MAJORITY: &str = "follow-majority";
+    // port-messages
+    pub const BETTER_FORMATTING: &str = "better-formatting";
+    pub const DOWNLOAD_ALL: &str = "download-all-attachments";
+    pub const REACTION_LOGGER: &str = "reaction-logger";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -290,6 +295,10 @@ pub static PLUGINS: &[Plugin] = &[
     clip_upload::CLIP_UPLOAD,
     voice_messages::VOICE_MESSAGES,
     port_media::BETTER_AUDIO_PLAYER,
+    // port-messages
+    port_messages::BETTER_FORMATTING,
+    port_messages::DOWNLOAD_ALL,
+    port_messages::REACTION_LOGGER,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what

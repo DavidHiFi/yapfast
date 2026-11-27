@@ -25,6 +25,10 @@ pub mod staff;
 pub mod themes;
 pub mod toast_notifications;
 pub mod universal_mention;
+// port-messages
+pub mod better_formatting;
+pub mod download_all;
+pub mod reaction_logger;
 
 use crate::{
     application::{Action, Application, Effect, INVITE_AGES, INVITE_USES},
