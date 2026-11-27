@@ -291,7 +291,7 @@ pub(super) fn profile_body<'a>(
     if (mode.large()
         || (mode == Mode::Card
             && (ctx.layout.prefs.card_connections || crate::halocord::connections_on_card(ctx))))
-        && !profile.connections.is_empty()
+        && (!profile.connections.is_empty() || !crate::halocord::fake_connections(ctx, shown.look.own).is_empty())
     {
         body = body.push(connections(ctx, shown, &inks));
     }
@@ -1362,9 +1362,12 @@ fn connections<'a>(
 ) -> Element<'a, Message> {
     let profile = shown.look.profile();
     let mut list = column![title("Connections", inks.ink)].spacing(8);
-    for connection in &profile.connections {
+    // HaloCord's Fake connections (docs/halocord.md): yours, on your own
+    // profile, after the real ones.
+    let fakes = crate::halocord::fake_connections(ctx, shown.look.own);
+    for connection in profile.connections.iter().chain(&fakes) {
         let mut name = row![
-            text(connection.name.as_str())
+            text(connection.name.clone())
                 .size(14)
                 .font(MEDIUM)
                 .color(inks.ink)

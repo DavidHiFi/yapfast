@@ -100,6 +100,7 @@ whole list to carry across.
 - `crates/yapfast-discord/src/halocord.rs`: Show song name's switch and `song_name`, and
   Platform indicators' record of which of
   Discord's apps each person is on, from a presence's `client_status`.
+  Also Platform emulator's `set_platform` and `platform`, the `os` and `browser` it signs in as.
 - `crates/yapfast-discord/src/halocord/presence.rs`: Custom RPC's activity (type
   numbers, timer, pictures, buttons, the console platform), Animated status's lines, the outside
   pictures' keys, and `Watch`, which a session keeps to put both in the
@@ -120,6 +121,13 @@ whole list to carry across.
   `new_for_days`, for the tag in the member list and on profiles.
 - `crates/yapfast-core/src/halocord/send_timestamps.rs`: Send timestamps (a written
   `<t:13:30>` goes up as a Discord timestamp) and its tests.
+- `crates/yapfast-core/src/halocord/no_bullets.rs`: No bullet points (a message's lines that
+  start `- `, `* ` or `+ ` go up with the mark escaped, outside code blocks) and its tests.
+- `crates/yapfast-iced/src/halocord/disguise.rs`: Disguise (a name you gave someone, kept in
+  `halocord-disguises.json`, drawn in place of theirs) and its menu rows.
+- `crates/yapfast-iced/src/halocord/port_misc.rs`: No bullet points' and Platform emulator's
+  plugins (their work is in the core's `no_bullets.rs` and the discord crate's `halocord.rs`),
+  and Fake connections' list and `fake_connections`.
 - `crates/yapfast-core/src/halocord/notification_title.rs`: Notification title (a reply's
   notification names whom it replies to).
 - `crates/yapfast-iced/src/halocord/port_media.rs`: the media group's plugins from the old
@@ -482,8 +490,9 @@ Window (`yapfast-iced`):
   first, then them.
 - Core `application/compose.rs`: `outgoing_body` runs the text through
   `halocord::send_timestamps::wire` first (Send timestamps), then
-  `halocord::embedded_urls::wire` (Embedded URLs), and last `halocord::better_formatting::wire`
-  (Better formatting).
+  `halocord::embedded_urls::wire` (Embedded URLs), then
+  `halocord::better_formatting::wire` (Better formatting), then
+  `halocord::no_bullets::wire` (No bullet points).
 - Core `discord_text/render.rs`: `notification` runs the author's name through
   `halocord::notification_title::author` (Notification title).
 - Core `discord_text/gifs.rs`: `favorite_gif` asks `halocord::favorite_anything::offered`
@@ -656,6 +665,13 @@ Discord (`yapfast-discord`):
   voice state.
 - `api.rs`: `external_assets`, the call that gives an outside picture's `mp:`
   key (Custom RPC).
+- `members.rs` (`yapfast-iced`): `member_row` draws a member's name through
+  `halocord::disguised` (Disguise); `message/mod.rs` does the same for a message's author and
+  `sidebar/dms.rs` for a DM's name (`halocord::dm_disguised`).
+- `profile/body.rs` (`yapfast-iced`): `connections` adds `halocord::fake_connections` after
+  a profile's own, when it is yours (Fake connections).
+- `yapfast-discord/src/client.rs`: `properties` takes its `os` and `browser` from
+  `halocord::platform` (Platform emulator), Yapfast's own while none is chosen.
 - `ready.rs`: `server` notes whether invites are paused with `halocord::note_invites`
   (Show hidden things; one line).
 - `activity.rs`: `subline` names the song with `halocord::song_name` in place of the app's

@@ -460,6 +460,7 @@ mod halocord_follow;
 mod halocord_media;
 mod halocord_menu_pictures;
 mod halocord_messages;
+mod halocord_misc;
 mod halocord_pictures;
 mod halocord_polish_pictures;
 mod halocord_port_messages;

@@ -34,6 +34,7 @@ mod buttons;
 mod chat;
 mod chat_badges;
 mod clicks;
+mod disguise;
 pub mod deck;
 mod expression_cloner;
 mod better_sessions;
@@ -53,6 +54,7 @@ mod menus;
 mod messages;
 mod port_media;
 mod port_messages;
+mod port_misc;
 mod presence;
 mod rail_top;
 mod servers;
@@ -74,6 +76,8 @@ pub use chat::{
 };
 pub use chat_badges::{badge_pictures, chat_badges, note_badges};
 pub use clicks::{Clicks, click_keys, click_row};
+pub use disguise::{dm_disguised, disguised};
+pub use port_misc::fake_connections;
 pub use fake_dialog::{FakeDialog, FakeEvent, view as fake_view};
 pub use folder_side::{folder_pressed, home_picked, server_picked, server_sidebar};
 pub use gif_transfer::header_buttons as gif_buttons;
@@ -121,6 +125,10 @@ pub(crate) use buttons::{close_dm_actions, read_all_actions};
 pub use chat::{Fill, chat_buttons_hidden, counter_words};
 #[cfg(test)]
 pub use clicks::presses_so_far;
+#[cfg(test)]
+pub use disguise::{clean as disguise_clean, disguise_of};
+#[cfg(test)]
+pub use port_misc::parse_connections;
 #[cfg(test)]
 pub use members::member_totals;
 #[cfg(test)]
@@ -208,6 +216,11 @@ pub mod id {
     pub const BETTER_FORMATTING: &str = "better-formatting";
     pub const DOWNLOAD_ALL: &str = "download-all-attachments";
     pub const REACTION_LOGGER: &str = "reaction-logger";
+    // port-misc
+    pub const NO_BULLETS: &str = "no-bullet-points";
+    pub const PLATFORM_EMULATOR: &str = "platform-emulator";
+    pub const DISGUISE: &str = "disguise";
+    pub const FAKE_CONNECTIONS: &str = "fake-connections";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -299,6 +312,11 @@ pub static PLUGINS: &[Plugin] = &[
     port_messages::BETTER_FORMATTING,
     port_messages::DOWNLOAD_ALL,
     port_messages::REACTION_LOGGER,
+    // port-misc
+    port_misc::NO_BULLETS,
+    port_misc::PLATFORM_EMULATOR,
+    disguise::DISGUISE,
+    port_misc::FAKE_CONNECTIONS,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what
@@ -366,6 +384,9 @@ pub enum Event {
     // port-media
     /// The media plugins' own messages (`port_media.rs`).
     Media(port_media::Media),
+    /// Disguise: the clipboard's text, read for this person's "Name from
+    /// clipboard".
+    DisguiseName(String, Option<String>),
 }
 
 /// Carries out a plugin's message.
@@ -398,6 +419,9 @@ pub fn update(app: &mut crate::app::App, event: Event) -> iced::Task<crate::app:
             user_colors::from_clipboard(app, &person, text.as_deref());
         }
         Event::Media(media) => return port_media::update(app, media),
+        Event::DisguiseName(person, text) => {
+            disguise::from_clipboard(app, &person, text.as_deref());
+        }
     }
     iced::Task::none()
 }

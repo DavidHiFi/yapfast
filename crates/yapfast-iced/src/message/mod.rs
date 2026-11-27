@@ -1274,10 +1274,12 @@ fn author_line<'a>(
     let custom = crate::halocord::name_color(ctx, &message.sender, ctx.in_server, false);
     let style = if custom.is_some() { None } else { style };
     let color = custom.unwrap_or(color);
+    // HaloCord's Disguise (docs/halocord.md): the name you gave them.
+    let disguised = crate::halocord::disguised(ctx, &message.sender, &message.author);
     let author = ctx.themes.marked(
         &theme.id,
         yapfast_core::themes::chrome::Place::Author,
-        &message.author,
+        &disguised,
     );
     let shown_author = shown_name(
         &author,

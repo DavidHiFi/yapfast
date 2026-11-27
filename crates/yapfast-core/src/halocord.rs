@@ -18,6 +18,7 @@ pub mod fix_file_extensions;
 pub mod gif_transfer;
 pub mod message_logger;
 pub mod new_user;
+pub mod no_bullets;
 pub mod notification_title;
 pub mod quick_mention;
 pub mod send_timestamps;
