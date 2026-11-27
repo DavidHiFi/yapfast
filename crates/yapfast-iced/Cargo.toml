@@ -68,7 +68,8 @@ rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
 winit = { version = "0.30.13", default-features = false }
 xkeysym = "0.2.1"
 # Installed-theme layers bake theme blur/blend settings once when loaded.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+# GIF maker joins pictures into one GIF, and reads GIF and BMP ones too.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 # Reviewed-theme trials keep checked files in a private temporary folder for
 # their 30-second lifetime, without installing them.
 tempfile.workspace = true

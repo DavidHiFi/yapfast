@@ -3023,6 +3023,9 @@ pub enum DiscordCommand {
         room: String,
         query: String,
     },
+    /// Ask Discord which devices this account is logged in on;
+    /// [`Event::LoginSessions`] follows.
+    LoginSessions,
     /// Accept a Discord message request, or ignore it.
     AnswerRequest {
         room: String,
@@ -4514,6 +4517,9 @@ pub enum Event {
     CustomStatusSet(Result<(), String>),
     /// Whether [`DiscordCommand::SetStatus`] changed it, or why not.
     StatusSet(Result<(), String>),
+    /// The devices the account is logged in on, each as its id and a short
+    /// description, or why they couldn't be listed.
+    LoginSessions(Result<Vec<(String, String)>, String>),
     /// Whether the account's server folders were saved.
     ServerFiled(Result<(), String>),
     /// Whether [`DiscordCommand::FavoriteChannel`] was saved, or why not.

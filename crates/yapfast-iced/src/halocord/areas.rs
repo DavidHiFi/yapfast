@@ -117,7 +117,7 @@ pub fn area(id: &str) -> Area {
         | id::SERVER_COUNTS
         | id::SERVER_SIDEBAR => Area::Servers,
         "custom-rpc" | "animated-status" => Area::Status,
-        _ => Area::Other,
+        _ => super::port_media::area(id).unwrap_or(Area::Other),
     }
 }
 

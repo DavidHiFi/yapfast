@@ -457,6 +457,7 @@ mod halocord_feature_pictures;
 mod halocord_features;
 mod halocord_fixes;
 mod halocord_follow;
+mod halocord_media;
 mod halocord_menu_pictures;
 mod halocord_messages;
 mod halocord_pictures;

@@ -288,6 +288,7 @@ pub fn message_rows(app: &App, message: &ChatMessage) -> Vec<MenuRow> {
     if app.layout.halocord.is(id::SONG_LINK) && !song_links(&message.body).is_empty() {
         rows.push(own_row("Open on song.link", Icon::Music, id::SONG_LINK));
     }
+    rows.extend(super::expression_cloner::message_rows(app, message));
     set_apart(rows)
 }
 
@@ -434,6 +435,12 @@ fn own_pick(app: &mut App, key: &str, item: &str, place: Option<&str>) -> Option
         (key, Some(user)) if key.starts_with(id::USER_COLORS) => {
             return super::user_colors::pick(app, key, user);
         }
+        (super::port_media::ids::PROFILE_COPY_BUTTON, Some(user)) => {
+            return super::profile_copy::pick(app, user);
+        }
+        (key, None) if key.starts_with(super::port_media::ids::EXPRESSION_CLONER) => {
+            return super::expression_cloner::pick(app, key);
+        }
         (id::COPY_STATUS_URLS, Some(user)) => status_link(app, user),
         (id::COPY_PROFILE_COLORS, Some(user)) => profile_colors(app, user),
         (id::SONG_LINK, None) => {
@@ -488,6 +495,7 @@ pub fn person_rows(app: &App, user: &str) -> Vec<MenuRow> {
         ));
     }
     rows.extend(super::user_colors::rows(app, user));
+    rows.extend(super::profile_copy::row(app, user));
     set_apart(rows)
 }
 
@@ -556,6 +564,7 @@ pub fn attachment_menu(app: &mut App, item: &str, at: usize) -> Task<Message> {
         return Task::none();
     };
     let mut rows = attachment_rows(message, at);
+    rows.extend(super::expression_cloner::sticker_rows(app, message, at));
     let Some(first) = rows.first_mut() else {
         return Task::none();
     };

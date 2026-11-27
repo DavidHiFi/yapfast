@@ -287,7 +287,8 @@ impl VoiceMessage {
     fn of(message: &Value) -> Option<Self> {
         use base64::Engine;
         if message["flags"].as_u64().unwrap_or_default() & IS_VOICE_MESSAGE == 0 {
-            return None;
+            // HaloCord's Better audio player: a plain sound plays here too.
+            return crate::halocord::audio_player::of(message);
         }
         let recording = &message["attachments"][0];
         let seconds = recording["duration_secs"].as_f64().unwrap_or_default();
@@ -1109,13 +1110,16 @@ pub(crate) fn scaled_url(
     if width == 0 || height == 0 {
         return None;
     }
-    let scale = f64::min(
-        1.0,
+    // HaloCord's Fix images quality can ask for a sharper size.
+    let scale = crate::halocord::image_quality::scale(width, height, max_width).unwrap_or_else(|| {
         f64::min(
-            max_width as f64 / width as f64,
-            max_height as f64 / height as f64,
-        ),
-    );
+            1.0,
+            f64::min(
+                max_width as f64 / width as f64,
+                max_height as f64 / height as f64,
+            ),
+        )
+    });
     let fit = |side: u64| ((side as f64 * scale).round() as u64).max(1);
     let separator = if url.contains('?') { '&' } else { '?' };
     let gif = attachment["content_type"].as_str() == Some("image/gif")

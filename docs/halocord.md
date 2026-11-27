@@ -122,6 +122,71 @@ whole list to carry across.
   `<t:13:30>` goes up as a Discord timestamp) and its tests.
 - `crates/yapfast-core/src/halocord/notification_title.rs`: Notification title (a reply's
   notification names whom it replies to).
+- `crates/yapfast-iced/src/halocord/port_media.rs`: the media group's plugins from the old
+  HaloCord: Sharper pictures (Fix images quality), TIDAL links (Tidal embeds, a button under
+  a message with a TIDAL link that opens the TIDAL app or tidal.com; a playable embed can't be
+  drawn natively) and Notification filter (Toast notifications; the pop-up's place, time and
+  opacity are the system's, so only what may notify is kept).
+- `crates/yapfast-iced/src/halocord/gif_transfer.rs`: GIF transfer's Export and Import
+  buttons (shown by `picker/gifs.rs` in the Favorites view), the file's format and its
+  dialogs. `crates/yapfast-core/src/halocord/gif_transfer.rs` merges a file's GIFs into the
+  favourites (`Action::ImportFavoriteGifs`, which keeps them on Discord; `Action::ShowNotice`
+  says what a file did in the notice banner).
+- `crates/yapfast-iced/src/halocord/expression_cloner.rs`: Expression cloner's "Clone to..."
+  rows (one per custom emoji of a message, and one on a sticker's menu, each with the servers
+  this account may add to as its submenu), their keys and the download from Discord's picture
+  hosts. `menus.rs` adds the rows and starts the download. `Media::Cloned` hands the picture to
+  `Action::CloneExpression`, which `crates/yapfast-core/src/application/expression_cloner.rs`
+  checks (the right to add there) and sends to Discord as the server's Emoji and Stickers
+  pages do.
+- `crates/yapfast-iced/src/halocord/profile_copy.rs`: Profile copy button's "Copy profile to
+  mine" row, which `menus.rs` adds to a person's menu while their card is open, and the
+  download of their avatar and banner from Discord's picture hosts. `Media::ProfileCopied`
+  hands them to `Action::CopyProfile`, which `crates/yapfast-core/src/application/profile_copy.rs`
+  turns into one `DiscordCommand::SaveProfile` of the main profile.
+- `crates/yapfast-iced/src/halocord/lyrics_status.rs`: Lyrics status. A one-second tick
+  (`app/subscription.rs` adds it while the plugin is on) reads the "Listening to" activity
+  of `state.discord_activities`, asks lrclib.net for the synced lyrics of a new song
+  (`Media::LyricsFetched`) and sets the line now sung as the presence-only status line of
+  `crates/yapfast-discord/src/halocord/presence.rs` (`set_animated`), never Discord's saved
+  custom status.
+- `crates/yapfast-iced/src/halocord/better_sessions.rs`: Better sessions. A half-minute beat
+  (`app/subscription.rs` adds it while the plugin is on) sends `Action::CheckLoginSessions` at
+  the chosen pace; `crates/yapfast-core/src/application/login_sessions.rs` asks Discord for
+  `GET /auth/sessions` (`DiscordCommand::LoginSessions`), remembers the first answer and puts
+  a notice up for each later device. Discord can't name a session, so none is offered.
+- `crates/yapfast-iced/src/halocord/media_buttons.rs`: the GIF maker, Clip upload and Voice
+  messages buttons before the message box's own. `composer.rs` hands the box's buttons to
+  `halocord::media_row` after `timestamp_button`; each plugin's `button` shows only while it
+  is on, in a Discord room where `can_attach()` is true (Voice messages keeps its stop button
+  while recording).
+- `crates/yapfast-iced/src/halocord/gif_maker.rs`: GIF maker. The button opens a picture
+  picker (`rfd`); the pictures are joined off the window's thread by `image`'s GIF encoder
+  into a looping GIF in a folder of its own under the temporary one, then `Action::Stage`
+  adds it to the message. The first picture sets the size.
+- `crates/yapfast-iced/src/halocord/clip_upload.rs`: Clip upload. The button opens a video
+  picker and stages the file (the room's size limit is checked by `Action::Stage` as for any
+  file). With "Send as a Discord clip" on it first calls `staged::mark(name, Kind::Clip)`.
+- `crates/yapfast-iced/src/halocord/voice_messages.rs` and
+  `crates/yapfast-core/src/voice_recording.rs`: Voice messages. The button starts a
+  `Recorder` (default microphone, 20 ms Opus packets on a thread of its own, at most five
+  minutes) and stops it; a half-second tick (`app/subscription.rs`, only while recording)
+  picks up one that ended by itself. The file is Ogg Opus; it is staged after
+  `staged::mark("voice-message.ogg", Kind::Voice { seconds, waveform })`.
+- `crates/yapfast-discord/src/halocord/staged.rs`: what a staged file is to be sent as, by
+  its name (a clip, or a voice message with its length and waveform). `api.rs` reads it in
+  `upload` (`is_clip`), `attachments` (`is_clip`, `duration_secs`, `waveform`) and `send`
+  (the voice message flag, 1 << 13); `service.rs` forgets the names once the message went.
+- `crates/yapfast-discord/src/halocord/ogg_opus.rs`: the Ogg Opus writer (`OpusHead` and
+  `OpusTags` pages, lacing, CRC) and Discord's waveform (up to 256 peak bytes, base64).
+- `crates/yapfast-discord/src/halocord/audio_player.rs`: Better audio player's switch and its
+  recording: `VoiceMessage::of` in `message.rs` asks `halocord::audio_player::of` for a message
+  that isn't a voice message but starts with an `audio/*` file, so the voice message player
+  (waveform, move, speed) shows in place of its file card. `port_media.rs` sets the switch.
+- `crates/yapfast-discord/src/halocord/image_quality.rs`: Sharper pictures' setting and the
+  size `scaled_url` asks Discord's media server for.
+- `crates/yapfast-core/src/halocord/toast_notifications.rs`: Notification filter's hook, which
+  drops a `Live::Notify` the page refuses (direct messages, servers, a list of people).
 - `crates/yapfast-core/src/halocord/favorite_anything.rs`: Favorite anything (still
   pictures and attached videos as favourites). Turning it on or off only affects messages
   shown afterwards.
@@ -254,7 +319,10 @@ Window (`yapfast-iced`):
   `takes_apps` excludes `halocord::is_fake_row`.
 - `client.rs`: plug-in point 2, one match arm in `execute`.
 - `message/mod.rs`: after the cards, `halocord::song_buttons` (Song link's buttons under a
-  song).
+  song, and TIDAL links' buttons under a TIDAL link; `halocord/mod.rs` exports
+  `port_media::message_buttons` under that name).
+- `yapfast-discord/src/message.rs`: `scaled_url` asks `halocord::image_quality::scale` for a
+  sharper size first (Sharper pictures).
 - `message/mod.rs`: plug-in point 4, a loop in `author_line`.
 - `menus.rs`: plug-in point 5, `MenuAct::Plugin` and its three lines; `open_menu`
   adds `halocord::message_rows` (the engine's rows, then Find reply's, then Song link's
@@ -441,6 +509,8 @@ Window (`yapfast-iced`):
   its own.
 - `picker/gifs.rs`: `gif_pick` asks `halocord::inserts_gif` whether a GIF goes into the
   message box (GIF paste swaps Shift's meaning), in place of reading Shift itself.
+  `gifs_view` asks `halocord::gif_buttons` for GIF transfer's Export and Import buttons
+  by the field in the Favorites view.
 - `composer.rs`: `composer_box` pushes one slot (the counter, or a `Space`) between the field and the emoji button.
   It also hands its buttons to `halocord::chat_buttons` (Hide chat buttons' arrow, before
   them, or alone while they're hidden), and the result to `halocord::timestamp_button`

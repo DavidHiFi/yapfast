@@ -35,13 +35,23 @@ mod chat;
 mod chat_badges;
 mod clicks;
 pub mod deck;
+mod expression_cloner;
+mod better_sessions;
+mod clip_upload;
+mod gif_maker;
+mod lyrics_status;
+mod media_buttons;
+mod voice_messages;
+mod profile_copy;
 mod fake_dialog;
 mod folder_side;
+mod gif_transfer;
 mod kept;
 mod last_online;
 mod members;
 mod menus;
 mod messages;
+mod port_media;
 mod presence;
 mod rail_top;
 mod servers;
@@ -65,6 +75,7 @@ pub use chat_badges::{badge_pictures, chat_badges, note_badges};
 pub use clicks::{Clicks, click_keys, click_row};
 pub use fake_dialog::{FakeDialog, FakeEvent, view as fake_view};
 pub use folder_side::{folder_pressed, home_picked, server_picked, server_sidebar};
+pub use gif_transfer::header_buttons as gif_buttons;
 use kept::off;
 pub use kept::{Change, Kept, Kind, Plugin, Setting, changed};
 pub use last_online::{dm_line as last_online, note_presences};
@@ -86,7 +97,14 @@ pub use menus::{decoration_page, song_links, song_page};
 pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, message_ink, notes};
 pub use rail_top::rail_top;
 pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_request_badge};
-pub use song_buttons::buttons as song_buttons;
+pub use better_sessions::subscription as sessions_subscription;
+pub use media_buttons::buttons as media_row;
+pub use voice_messages::subscription as voice_subscription;
+#[cfg(test)]
+pub use voice_messages::{cancel as voice_cancel, elapsed as voice_elapsed};
+pub use lyrics_status::{playing as lyrics_song, subscription as lyrics_subscription};
+pub use port_media::message_buttons as song_buttons;
+pub use port_media::{Media, ids::*, tidal_links};
 #[cfg(test)]
 pub use song_buttons::known as song_buttons_known;
 pub use user_colors::{dm_name_color, load_user_colors, name_color};
@@ -259,6 +277,19 @@ pub static PLUGINS: &[Plugin] = &[
     rail_top::SERVER_COUNTS,
     folder_side::SERVER_SIDEBAR,
     voice::FOLLOW_MAJORITY,
+    // port-media
+    port_media::FIX_IMAGES_QUALITY,
+    port_media::TIDAL_EMBEDS,
+    port_media::TOAST_NOTIFICATIONS,
+    port_media::GIF_TRANSFER,
+    expression_cloner::EXPRESSION_CLONER,
+    profile_copy::PROFILE_COPY_BUTTON,
+    lyrics_status::LYRICS_STATUS,
+    better_sessions::BETTER_SESSIONS,
+    gif_maker::GIF_MAKER,
+    clip_upload::CLIP_UPLOAD,
+    voice_messages::VOICE_MESSAGES,
+    port_media::BETTER_AUDIO_PLAYER,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what
@@ -323,6 +354,9 @@ pub enum Event {
     /// Custom user colours: the clipboard's text, read for this person's
     /// "Hex from clipboard".
     UserColorHex(String, Option<String>),
+    // port-media
+    /// The media plugins' own messages (`port_media.rs`).
+    Media(port_media::Media),
 }
 
 /// Carries out a plugin's message.
@@ -354,6 +388,7 @@ pub fn update(app: &mut crate::app::App, event: Event) -> iced::Task<crate::app:
         Event::UserColorHex(person, text) => {
             user_colors::from_clipboard(app, &person, text.as_deref());
         }
+        Event::Media(media) => return port_media::update(app, media),
     }
     iced::Task::none()
 }

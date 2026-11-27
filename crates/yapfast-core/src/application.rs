@@ -28,6 +28,9 @@ mod compose;
 mod cosmetics;
 mod discord_account;
 mod ephemeral;
+mod expression_cloner;
+mod login_sessions;
+mod profile_copy;
 mod forum;
 mod gifs;
 mod gift;
@@ -59,6 +62,8 @@ mod threads;
 
 pub use arrange::{Landing, MoveSync};
 pub use browse::{BrowseChannels, BrowsedChannel, BrowsedKind};
+pub use expression_cloner::Cloned;
+pub use profile_copy::CopiedProfile;
 pub use channel_settings::{
     ChannelInput, ChannelSection, ChannelSettingsScreen, OverwriteConfirm, OverwriteRules,
     OverwriteState, Overwrites, channel_groups, channel_permission,
@@ -595,6 +600,9 @@ pub struct AppState {
     /// What the Discord account shows it's doing, on this device and its
     /// others, as its own profile shows it.
     pub discord_activities: chat::Activities,
+    /// The ids of the devices the Discord account was last seen logged in
+    /// on; none until the first look.
+    pub login_sessions_seen: Option<Vec<String>>,
     /// How loud the Discord account's soundboard plays, as Discord keeps
     /// it: from 0 to 100, on its slider's curve.
     pub soundboard_volume: f32,
@@ -2022,6 +2030,24 @@ pub enum Action {
     StepImage(isize),
     CloseImage,
     DismissNotice,
+    /// Say this in the notice banner, until dismissed (a HaloCord plugin
+    /// telling what a file it read or wrote did).
+    ShowNotice(String),
+    /// GIF transfer: add these favourite GIFs after the account's, those it
+    /// has left out, and keep them all on Discord.
+    ImportFavoriteGifs(Vec<chat::FavoriteGif>),
+    /// Expression cloner: add this emoji or sticker, its picture already
+    /// downloaded, to a server this account may add them to.
+    CloneExpression {
+        server: String,
+        cloned: Cloned,
+    },
+    /// Profile copy button: write this person's open profile, and the
+    /// pictures the window downloaded for it, over this account's own.
+    CopyProfile {
+        user: String,
+        copied: CopiedProfile,
+    },
     /// Load the page of history before the selected room's oldest loaded
     /// message, as the timeline does when scrolled near its top, unless one
     /// is on its way or the first message is loaded.
@@ -2657,6 +2683,9 @@ pub enum Action {
     SyncDiscordReads(bool),
     /// Accept the selected Discord message request, or ignore it.
     AnswerRequest(bool),
+    /// Ask Discord which devices the account is logged in on, to tell of a
+    /// new one.
+    CheckLoginSessions,
     /// Show the profile of a member of the selected room, as a card beside
     /// the member list or large.
     ShowProfile {
@@ -3886,6 +3915,13 @@ impl Application {
                 self.state.notice = None;
                 vec![]
             }
+            Action::ShowNotice(words) => {
+                self.state.notice = Some(words);
+                vec![]
+            }
+            Action::ImportFavoriteGifs(incoming) => self.import_favorite_gifs(incoming),
+            Action::CloneExpression { server, cloned } => self.clone_expression(server, cloned),
+            Action::CopyProfile { user, copied } => self.copy_profile(user, copied),
             Action::Jump(item) => self.jump(item, false),
             Action::JumpInRoom { room, item } => self.jump_in_room(room, item),
             Action::JumpToUnread => match self.state.first_unread.clone() {
@@ -4610,6 +4646,7 @@ impl Application {
                 vec![]
             }
             Action::AnswerRequest(accept) => self.answer_request(accept),
+            Action::CheckLoginSessions => self.check_login_sessions(),
             Action::Voice(voice::Command::Join(id)) => self.dispatch(Action::RequestJoinVoice(id)),
             Action::Voice(command) => self.voice_command(command),
             Action::UnmuteOnJoin => self.voice_command_quietly(voice::Command::Mute(false)),
@@ -5167,6 +5204,7 @@ impl Application {
                     self.state.notice = Some(format!("Couldn't save your server folders: {error}"));
                 }
             }
+            Event::LoginSessions(result) => self.login_sessions_found(result),
             Event::StatusSet(result) => {
                 if let Err(error) = result {
                     self.state.notice = Some(format!("Couldn't change your status: {error}"));

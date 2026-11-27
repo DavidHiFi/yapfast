@@ -1209,6 +1209,9 @@ fn composer_box<'a>(ctx: crate::ctx::Ctx<'a>, look: &Look) -> Element<'a, Messag
     let emoji = crate::halocord::chat_buttons(ctx, emoji);
     // HaloCord's Send timestamps picker, before the buttons (docs/halocord.md).
     let emoji = crate::halocord::timestamp_button(ctx, emoji);
+    // HaloCord's GIF maker, Clip upload and Voice messages buttons, before
+    // the others (docs/halocord.md).
+    let emoji = crate::halocord::media_row(ctx, emoji);
     let mut line = row![lift(plus)];
     if let Some(prompt) = prompt {
         line = line.push(prompt);

@@ -5,7 +5,11 @@
 //! is joined showing deafened ([`fake_deafened`]). `docs/halocord.md` lists
 //! the hooks.
 
+pub mod audio_player;
+pub mod image_quality;
+pub mod ogg_opus;
 pub mod presence;
+pub mod staged;
 
 use std::{
     collections::HashMap,
