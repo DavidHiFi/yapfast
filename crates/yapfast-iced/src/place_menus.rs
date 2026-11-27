@@ -195,6 +195,10 @@ fn place_menu(
     if folder && !header {
         rows.extend(folder_rows(app, id, &folder_known, twelve));
     }
+    // HaloCord's server rows (docs/halocord.md).
+    if server && !header && !rows.is_empty() {
+        rows.extend(crate::halocord::server_rows(app, id));
+    }
     if rows.is_empty() {
         return Task::none();
     }

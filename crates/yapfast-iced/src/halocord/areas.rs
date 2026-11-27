@@ -122,7 +122,10 @@ pub fn area(id: &str) -> Area {
         | id::HOME_TYPING
         | id::KEEP_CHANNEL
         | id::SERVER_COUNTS
-        | id::SERVER_SIDEBAR => Area::Servers,
+        | id::SERVER_SIDEBAR
+        | id::MUTE_ALL_SERVERS
+        | id::NEW_GUILD_SETTINGS
+        | id::ACCOUNT_SERVER_PROFILE => Area::Servers,
         "custom-rpc" | "animated-status" | id::PLATFORM_EMULATOR => Area::Status,
         _ => super::port_media::area(id).unwrap_or(Area::Other),
     }

@@ -55,6 +55,7 @@ mod messages;
 mod port_media;
 mod port_messages;
 mod port_misc;
+mod port_servers;
 mod presence;
 mod rail_top;
 mod servers;
@@ -93,6 +94,7 @@ pub use members::{
 };
 #[cfg(test)]
 pub use members::{heading_role, time_left};
+pub use menus::server_rows;
 pub use menus::{
     attachment_menu, chosen, copied_text, mention_button, message_rows, person_rows, search_result,
     sticker_tile,
@@ -100,6 +102,7 @@ pub use menus::{
 #[cfg(test)]
 pub use menus::{decoration_page, song_links, song_page};
 pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, message_ink, notes};
+pub use port_servers::{new_servers, profile_server};
 pub use rail_top::rail_top;
 pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_request_badge};
 pub use better_sessions::subscription as sessions_subscription;
@@ -221,6 +224,10 @@ pub mod id {
     pub const PLATFORM_EMULATOR: &str = "platform-emulator";
     pub const DISGUISE: &str = "disguise";
     pub const FAKE_CONNECTIONS: &str = "fake-connections";
+    // port-servers
+    pub const MUTE_ALL_SERVERS: &str = "mute-all-servers";
+    pub const NEW_GUILD_SETTINGS: &str = "new-server-settings";
+    pub const ACCOUNT_SERVER_PROFILE: &str = "account-panel-server-profile";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -317,6 +324,10 @@ pub static PLUGINS: &[Plugin] = &[
     port_misc::PLATFORM_EMULATOR,
     disguise::DISGUISE,
     port_misc::FAKE_CONNECTIONS,
+    // port-servers
+    port_servers::MUTE_ALL_SERVERS,
+    port_servers::NEW_GUILD_SETTINGS,
+    port_servers::ACCOUNT_SERVER_PROFILE,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what
