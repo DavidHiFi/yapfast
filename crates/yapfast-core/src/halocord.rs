@@ -32,6 +32,11 @@ pub mod universal_mention;
 pub mod better_formatting;
 pub mod download_all;
 pub mod reaction_logger;
+// port-users
+pub mod bulk_friend_remove;
+pub mod last_active;
+pub mod relationship_notifier;
+pub mod watch_user;
 
 use crate::{
     application::{Action, Application, Effect, INVITE_AGES, INVITE_USES},

@@ -127,6 +127,12 @@ pub fn area(id: &str) -> Area {
         | id::NEW_GUILD_SETTINGS
         | id::ACCOUNT_SERVER_PROFILE => Area::Servers,
         "custom-rpc" | "animated-status" | id::PLATFORM_EMULATOR => Area::Status,
+        // port-users
+        id::LAST_ACTIVE
+        | id::NOTIFY_USER_CHANGES
+        | id::RELATIONSHIP_NOTIFIER
+        | id::BULK_FRIEND_REMOVE => Area::Members,
+        id::FOLLOW_USER => Area::Voice,
         _ => super::port_media::area(id).unwrap_or(Area::Other),
     }
 }

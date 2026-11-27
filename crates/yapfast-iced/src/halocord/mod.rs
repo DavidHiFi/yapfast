@@ -56,6 +56,7 @@ mod port_media;
 mod port_messages;
 mod port_misc;
 mod port_servers;
+mod port_users;
 mod presence;
 mod rail_top;
 mod servers;
@@ -103,6 +104,7 @@ pub use menus::{
 pub use menus::{decoration_page, song_links, song_page};
 pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, message_ink, notes};
 pub use port_servers::{new_servers, profile_server};
+pub use port_users::follow_user;
 pub use rail_top::rail_top;
 pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_request_badge};
 pub use better_sessions::subscription as sessions_subscription;
@@ -228,6 +230,12 @@ pub mod id {
     pub const MUTE_ALL_SERVERS: &str = "mute-all-servers";
     pub const NEW_GUILD_SETTINGS: &str = "new-server-settings";
     pub const ACCOUNT_SERVER_PROFILE: &str = "account-panel-server-profile";
+    // port-users
+    pub const LAST_ACTIVE: &str = "last-active";
+    pub const NOTIFY_USER_CHANGES: &str = "notify-user-changes";
+    pub const RELATIONSHIP_NOTIFIER: &str = "relationship-notifier";
+    pub const FOLLOW_USER: &str = "follow-user";
+    pub const BULK_FRIEND_REMOVE: &str = "bulk-friend-remove";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -328,6 +336,12 @@ pub static PLUGINS: &[Plugin] = &[
     port_servers::MUTE_ALL_SERVERS,
     port_servers::NEW_GUILD_SETTINGS,
     port_servers::ACCOUNT_SERVER_PROFILE,
+    // port-users
+    port_users::LAST_ACTIVE,
+    port_users::NOTIFY_USER_CHANGES,
+    port_users::RELATIONSHIP_NOTIFIER,
+    port_users::FOLLOW_USER,
+    port_users::BULK_FRIEND_REMOVE,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what
