@@ -57,6 +57,7 @@ mod port_messages;
 mod port_misc;
 mod port_servers;
 mod port_users;
+mod port_calls2;
 mod presence;
 mod rail_top;
 mod servers;
@@ -115,6 +116,9 @@ pub use voice_messages::{cancel as voice_cancel, elapsed as voice_elapsed};
 pub use lyrics_status::{playing as lyrics_song, subscription as lyrics_subscription};
 pub use port_media::message_buttons as song_buttons;
 pub use port_media::{Media, ids::*, tidal_links};
+pub use port_calls2::{
+    anti_move, fake_detector_mark, notification_gain, viewers_tip, voice_save,
+};
 #[cfg(test)]
 pub use song_buttons::known as song_buttons_known;
 pub use user_colors::{dm_name_color, load_user_colors, name_color};
@@ -236,6 +240,14 @@ pub mod id {
     pub const RELATIONSHIP_NOTIFIER: &str = "relationship-notifier";
     pub const FOLLOW_USER: &str = "follow-user";
     pub const BULK_FRIEND_REMOVE: &str = "bulk-friend-remove";
+    // port-calls2
+    pub const CANCEL_FRIEND_REQUEST: &str = "cancel-friend-request";
+    pub const VOICE_DOWNLOAD: &str = "voice-download";
+    pub const DM_READ_RECEIPT: &str = "dm-read-receipt";
+    pub const NOTIFICATION_VOLUME: &str = "notification-volume";
+    pub const FAKE_DETECTOR: &str = "fake-detector";
+    pub const ANTI_MOVE: &str = "anti-move";
+    pub const WHOS_WATCHING: &str = "whos-watching";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -342,6 +354,14 @@ pub static PLUGINS: &[Plugin] = &[
     port_users::RELATIONSHIP_NOTIFIER,
     port_users::FOLLOW_USER,
     port_users::BULK_FRIEND_REMOVE,
+    // port-calls2
+    port_calls2::CANCEL_FRIEND_REQUEST,
+    port_calls2::VOICE_DOWNLOAD,
+    port_calls2::DM_READ_RECEIPT,
+    port_calls2::NOTIFICATION_VOLUME,
+    port_calls2::FAKE_DETECTOR,
+    port_calls2::ANTI_MOVE,
+    port_calls2::WHOS_WATCHING,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what

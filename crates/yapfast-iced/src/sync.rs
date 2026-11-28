@@ -272,6 +272,8 @@ impl App {
         crate::halocord::follow_majority(self);
         // HaloCord's Follow user and Bulk friend remove (docs/halocord.md).
         crate::halocord::follow_user(self);
+        // HaloCord's Anti-move (docs/halocord.md).
+        crate::halocord::anti_move(self);
         let state = self.client.state();
         // HaloCord's Show badges in chat (docs/halocord.md): the open
         // profiles' badges.

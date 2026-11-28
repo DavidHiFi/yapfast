@@ -447,6 +447,9 @@ fn own_pick(app: &mut App, key: &str, item: &str, place: Option<&str>) -> Option
         (key, Some(user)) if super::port_users::owns(key) => {
             return super::port_users::pick(app, key, user);
         }
+        (key, Some(user)) if super::port_calls2::owns(key) => {
+            return super::port_calls2::pick(app, key, user);
+        }
         (id::COPY_STATUS_URLS, Some(user)) => status_link(app, user),
         (id::COPY_PROFILE_COLORS, Some(user)) => profile_colors(app, user),
         (id::SONG_LINK, None) => {
@@ -504,6 +507,7 @@ pub fn person_rows(app: &App, user: &str) -> Vec<MenuRow> {
     rows.extend(super::profile_copy::row(app, user));
     rows.extend(super::disguise::rows(app, user));
     rows.extend(super::port_users::rows(app, user));
+    rows.extend(super::port_calls2::rows(app, user));
     set_apart(rows)
 }
 

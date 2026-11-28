@@ -487,12 +487,13 @@ pub(crate) fn play(app: &App, sound: Sound) {
     if voice.active() && voice.deafened && !matches!(sound, Sound::Deafen | Sound::Undeafen) {
         return;
     }
-    yapfast_core::sounds::play(
-        app.layout.voice.sound_set,
-        sound,
-        app.layout.voice.sound_gain(sound),
-        voice.speaker.as_deref(),
-    );
+    // Notification volume: the message and mention sounds follow its slider,
+    // the call's own sounds don't.
+    let mut gain = app.layout.voice.sound_gain(sound);
+    if matches!(sound, Sound::Message | Sound::Mention) {
+        gain *= crate::halocord::notification_gain(&app.layout.halocord);
+    }
+    yapfast_core::sounds::play(app.layout.voice.sound_set, sound, gain, voice.speaker.as_deref());
 }
 
 /// Out of a call, the account's toggles mute or deafen the next one, or

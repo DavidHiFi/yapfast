@@ -183,7 +183,11 @@ impl<'a> super::View<'a> {
                         person.id.clone(),
                     ))
                 });
-                face = face.push(controls::live_pill_in(theme, activity_themed, watch));
+                face = face.push(crate::halocord::viewers_tip(
+                    self.cx,
+                    live,
+                    controls::live_pill_in(theme, activity_themed, watch),
+                ));
             }
             if person.speaking_blocked {
                 face = face.push(
@@ -211,6 +215,9 @@ impl<'a> super::View<'a> {
                 face = face.push(self.cx.look.glyph(Icon::HeadphoneOff, 16, ink));
             }
             if let Some(mark) = crate::halocord::unmute_mark(self.cx, person, live) {
+                face = face.push(mark);
+            }
+            if let Some(mark) = crate::halocord::fake_detector_mark(self.cx, person, live) {
                 face = face.push(mark);
             }
             if let Some(marks) =

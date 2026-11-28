@@ -38,6 +38,14 @@ whole list to carry across.
     one) and Bulk friend remove (rows to pick friends, then Yapfast's own Unfriend question
     for each in turn), plus the entries of Last active, Notify user changes and Relationship
     notifier, whose work is in the core.
+  - `port_calls2.rs`: the calls plugins that need the window (port-calls2): Cancel friend
+    request (the menu row that takes a sent request back), Voice download (the Save button
+    on a voice message's player), DM read receipt (the Seen note under your messages of a
+    direct chat, with "typing..."), Notification volume (the gain applied to the message
+    and mention sounds in `call::play`), Fake detector (the Faking mute and Faking deafen
+    marks in the voice lists), Anti-move (`anti_move`, the voice channel it guards and the
+    one join it answers) and Who's watching (the tip on a LIVE pill saying who watches that
+    stream).
 - `crates/yapfast-core/src/halocord/last_active.rs`, `watch_user.rs`, `relationship_notifier.rs`
   and `bulk_friend_remove.rs`: Last active (a menu row that searches `from:<id>`), Notify user
   changes (notifications when a watched person comes online, goes offline or changes voice
