@@ -4,7 +4,7 @@
 //! Emoji and Stickers pages do for a file chosen.
 
 use super::*;
-use crate::chat::{EmojiAction, PickedPicture, StickerAction, StickerForm};
+use crate::chat::{EmojiAction, Permission, PickedPicture, StickerAction, StickerForm};
 
 /// What is copied, with its picture as the window downloaded it.
 #[derive(Clone, Debug)]
