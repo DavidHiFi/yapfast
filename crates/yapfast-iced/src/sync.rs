@@ -274,6 +274,9 @@ impl App {
         crate::halocord::follow_user(self);
         // HaloCord's Anti-move (docs/halocord.md).
         crate::halocord::anti_move(self);
+        // HaloCord's Solo audio and Random voice (docs/halocord.md).
+        crate::halocord::solo_audio(self);
+        crate::halocord::random_settle(self);
         let state = self.client.state();
         // HaloCord's Show badges in chat (docs/halocord.md): the open
         // profiles' badges.

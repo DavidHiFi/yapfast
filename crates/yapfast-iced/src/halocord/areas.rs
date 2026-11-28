@@ -138,8 +138,11 @@ pub fn area(id: &str) -> Area {
         id::VOICE_DOWNLOAD
         | id::FAKE_DETECTOR
         | id::ANTI_MOVE
-        | id::WHOS_WATCHING => Area::Voice,
-        id::DM_READ_RECEIPT | id::NOTIFICATION_VOLUME => Area::Chat,
+        | id::WHOS_WATCHING
+        | id::VOICE_BUTTONS
+        | id::SOLO_AUDIO
+        | id::RANDOM_VOICE => Area::Voice,
+        id::DM_READ_RECEIPT | id::NOTIFICATION_VOLUME | id::BIG_FILE_UPLOAD => Area::Chat,
         _ => super::port_media::area(id).unwrap_or(Area::Other),
     }
 }

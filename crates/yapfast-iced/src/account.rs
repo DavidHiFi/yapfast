@@ -967,6 +967,29 @@ pub(crate) fn plugin_buttons(
                 .then_some(Message::Account(Event::ShowGame)),
         ));
     }
+    if kept.is(crate::halocord::RANDOM_VOICE) {
+        buttons.push((
+            Icon::Voice,
+            "Join a random voice channel",
+            theme.accent,
+            Some(crate::halocord::calls2_message(
+                crate::halocord::Calls2::RandomVoice,
+            )),
+        ));
+    }
+    // Solo audio's button shows while it is on, and switches it off.
+    if let Some(plugin) = crate::halocord::place(crate::halocord::SOLO_AUDIO)
+        .filter(|_| kept.is(crate::halocord::SOLO_AUDIO))
+    {
+        buttons.push((
+            Icon::Volume,
+            "Stop solo audio",
+            theme.accent,
+            Some(Message::Account(Event::Plugin(
+                crate::halocord::Change::Switch { plugin, on: false },
+            ))),
+        ));
+    }
     if !ctx.own_title_bar {
         for (icon, label, press) in crate::halocord::presses(kept) {
             buttons.push((

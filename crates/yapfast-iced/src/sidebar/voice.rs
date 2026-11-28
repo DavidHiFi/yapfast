@@ -220,6 +220,11 @@ impl<'a> super::View<'a> {
             if let Some(mark) = crate::halocord::fake_detector_mark(self.cx, person, live) {
                 face = face.push(mark);
             }
+            if pointed {
+                for button in crate::halocord::person_buttons(self.cx, person, live) {
+                    face = face.push(button);
+                }
+            }
             if let Some(marks) =
                 crate::halocord::name_marks(self.cx, &person.id, crate::halocord::Place::Voice)
             {

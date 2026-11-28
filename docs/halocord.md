@@ -44,8 +44,12 @@ whole list to carry across.
     direct chat, with "typing..."), Notification volume (the gain applied to the message
     and mention sounds in `call::play`), Fake detector (the Faking mute and Faking deafen
     marks in the voice lists), Anti-move (`anti_move`, the voice channel it guards and the
-    one join it answers) and Who's watching (the tip on a LIVE pill saying who watches that
-    stream).
+    one join it answers), Who's watching (the tip on a LIVE pill saying who watches that
+    stream), Voice buttons (Chat and Mute by a name in the voice lists, `person_buttons`),
+    Solo audio (a voice menu row and the background volume the others keep, `solo_audio`),
+    Random voice (the card's button that joins a channel that fits, `random_voice`) and
+    Big file upload (the too-large files staged at the window go to Catbox or Litterbox
+    instead, `stage_over_limit`, their links landing in the message box).
 - `crates/yapfast-core/src/halocord/last_active.rs`, `watch_user.rs`, `relationship_notifier.rs`
   and `bulk_friend_remove.rs`: Last active (a menu row that searches `from:<id>`), Notify user
   changes (notifications when a watched person comes online, goes offline or changes voice

@@ -168,6 +168,11 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
     match event {
         Event::Attach => attach(app),
         Event::Chosen(files) => {
+            // HaloCord's Big file upload (docs/halocord.md): the ones over
+            // the room's limit go to the file host instead.
+            if let Some(task) = crate::halocord::stage_over_limit(app, files.clone()) {
+                return Task::batch([task, crate::composer::refocus(app)]);
+            }
             app.client.dispatch(Action::Stage(files));
             Task::batch([app.sync(), crate::composer::refocus(app)])
         }
@@ -309,6 +314,11 @@ fn dropped(app: &mut App) -> Task<Message> {
         return app.sync();
     }
     if let Some(refusal) = refusal {
+        // HaloCord's Big file upload (docs/halocord.md): the ones over the
+        // room's limit go to the file host instead of the refusal.
+        if let Some(task) = crate::halocord::stage_over_limit(app, paths.clone()) {
+            return Task::batch([task, crate::composer::refocus(app)]);
+        }
         app.uploads.drop.refusal = Some((refusal.title().to_owned(), refusal.help()));
         return Task::none();
     }

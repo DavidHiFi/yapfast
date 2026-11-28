@@ -117,7 +117,8 @@ pub use lyrics_status::{playing as lyrics_song, subscription as lyrics_subscript
 pub use port_media::message_buttons as song_buttons;
 pub use port_media::{Media, ids::*, tidal_links};
 pub use port_calls2::{
-    anti_move, fake_detector_mark, notification_gain, viewers_tip, voice_save,
+    Calls2, anti_move, fake_detector_mark, message as calls2_message, notification_gain,
+    person_buttons, random_settle, solo_audio, soloed, stage_over_limit, viewers_tip, voice_save,
 };
 #[cfg(test)]
 pub use song_buttons::known as song_buttons_known;
@@ -248,6 +249,10 @@ pub mod id {
     pub const FAKE_DETECTOR: &str = "fake-detector";
     pub const ANTI_MOVE: &str = "anti-move";
     pub const WHOS_WATCHING: &str = "whos-watching";
+    pub const VOICE_BUTTONS: &str = "voice-buttons";
+    pub const SOLO_AUDIO: &str = "solo-audio";
+    pub const RANDOM_VOICE: &str = "random-voice";
+    pub const BIG_FILE_UPLOAD: &str = "big-file-upload";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -362,6 +367,10 @@ pub static PLUGINS: &[Plugin] = &[
     port_calls2::FAKE_DETECTOR,
     port_calls2::ANTI_MOVE,
     port_calls2::WHOS_WATCHING,
+    port_calls2::VOICE_BUTTONS,
+    port_calls2::SOLO_AUDIO,
+    port_calls2::RANDOM_VOICE,
+    port_calls2::BIG_FILE_UPLOAD,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what
@@ -432,6 +441,9 @@ pub enum Event {
     /// Disguise: the clipboard's text, read for this person's "Name from
     /// clipboard".
     DisguiseName(String, Option<String>),
+    // port-calls2
+    /// The calls plugins' own messages (`port_calls2.rs`).
+    Calls2(port_calls2::Calls2),
 }
 
 /// Carries out a plugin's message.
@@ -467,6 +479,7 @@ pub fn update(app: &mut crate::app::App, event: Event) -> iced::Task<crate::app:
         Event::DisguiseName(person, text) => {
             disguise::from_clipboard(app, &person, text.as_deref());
         }
+        Event::Calls2(calls2) => return port_calls2::update(app, calls2),
     }
     iced::Task::none()
 }
