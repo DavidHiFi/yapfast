@@ -44,6 +44,13 @@ whole list to carry across.
   channel, from what the app already holds), Relationship notifier (notifications when a
   friend, a sent request or a server goes away other than by your own hand) and Bulk friend
   remove's picks and queue.
+- `crates/yapfast-core/src/halocord/last_call.rs` (own3): Rejoin calls. Keeps the call this
+  account is in in `halocord-last-call.json` in the data folder, and decides, under the
+  plugin's rules (wait, age, only DMs, skip an empty call), whether a start goes back in.
+- `crates/yapfast-iced/src/halocord/own3_calls.rs` (own3): the entry and settings of Rejoin
+  calls, and `rejoin_call`, which `sync.rs`' `sync` calls after `halocord::follow_user`: it
+  feeds the core the call off the client's state and joins as `follow_user` does
+  (`RequestJoinVoice` then `ConfirmVoiceSwitch`).
 - `crates/yapfast-core/src/halocord/fake_dms.rs`: Fake DMs: messages kept in
   `halocord-fake-dms.json` in the data folder, merged into a chat as it is
   published, with the "Local" mark, the menu rows and `parse_when`. Never sent.

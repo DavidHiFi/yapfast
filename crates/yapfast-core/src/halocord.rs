@@ -37,6 +37,8 @@ pub mod bulk_friend_remove;
 pub mod last_active;
 pub mod relationship_notifier;
 pub mod watch_user;
+// own3
+pub mod last_call;
 
 use crate::{
     application::{Action, Application, Effect, INVITE_AGES, INVITE_USES},

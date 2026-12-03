@@ -50,6 +50,7 @@ mod media_buttons;
 mod members;
 mod menus;
 mod messages;
+mod own3_calls;
 mod port_media;
 mod port_messages;
 mod port_misc;
@@ -107,6 +108,7 @@ pub use menus::{
 #[cfg(test)]
 pub use menus::{decoration_page, song_links, song_page};
 pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, message_ink, notes};
+pub use own3_calls::rejoin_call;
 pub use port_media::message_buttons as song_buttons;
 #[cfg(test)]
 pub use port_media::{Media, ids::*};
@@ -239,6 +241,8 @@ pub mod id {
     pub const RELATIONSHIP_NOTIFIER: &str = "relationship-notifier";
     pub const FOLLOW_USER: &str = "follow-user";
     pub const BULK_FRIEND_REMOVE: &str = "bulk-friend-remove";
+    // own3
+    pub const HALO_CALLS_REJOIN: &str = "halo-calls-rejoin";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -345,6 +349,8 @@ pub static PLUGINS: &[Plugin] = &[
     port_users::RELATIONSHIP_NOTIFIER,
     port_users::FOLLOW_USER,
     port_users::BULK_FRIEND_REMOVE,
+    // own3
+    own3_calls::HALO_CALLS_REJOIN,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what
