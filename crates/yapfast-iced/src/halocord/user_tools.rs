@@ -53,7 +53,23 @@ type PutAside = Option<(Option<String>, bool)>;
 pub const RADAR_FILE: &str = "halocord-off-the-radar.json";
 
 /// What Off the radar put aside, and the data folder it was read from.
+#[cfg(not(test))]
 static RADAR: Mutex<(Option<PathBuf>, PutAside)> = Mutex::new((None, None));
+// Each test has its own, as tests run side by side on data folders of their own.
+#[cfg(test)]
+thread_local! {
+    static RADAR: Mutex<(Option<PathBuf>, PutAside)> = const { Mutex::new((None, None)) };
+}
+
+#[cfg(not(test))]
+fn radar<R>(with: impl FnOnce(&mut (Option<PathBuf>, PutAside)) -> R) -> R {
+    held(&RADAR, with)
+}
+
+#[cfg(test)]
+fn radar<R>(with: impl FnOnce(&mut (Option<PathBuf>, PutAside)) -> R) -> R {
+    RADAR.with(|radar| held(radar, with))
+}
 
 fn held<T, R>(lock: &Mutex<T>, with: impl FnOnce(&mut T) -> R) -> R {
     with(&mut lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
@@ -66,7 +82,7 @@ pub fn mic_testing() -> bool {
 
 /// Whether Off the radar is on.
 pub fn off_the_radar() -> bool {
-    held(&RADAR, |(_, radar)| radar.is_some())
+    radar(|(_, radar)| radar.is_some())
 }
 
 /// Reads what a past run put aside from `root`'s file, once per data folder.
@@ -101,7 +117,7 @@ fn keep(root: &Path, put_aside: &PutAside) {
 /// last run put aside.
 pub fn recall_radar(app: &App) {
     let root = app.client.root();
-    held(&RADAR, |radar| recall(radar, root));
+    radar(|radar| recall(radar, root));
 }
 
 /// Hook: the popover's rows the plugin adds, before User Settings: label,
@@ -160,7 +176,7 @@ pub fn toggle_radar(app: &mut App) {
     let state = app.client.state();
     let now = (state.discord_presence.clone(), state.discord_show_game);
     let root = app.client.root();
-    let actions = held(&RADAR, |radar| {
+    let actions = radar(|radar| {
         recall(radar, root);
         let actions = radar_actions(&mut radar.1, now);
         keep(root, &radar.1);

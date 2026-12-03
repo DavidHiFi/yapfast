@@ -647,6 +647,9 @@ Window (`yapfast-iced`):
   (through `plus_uploads`, which also picks the +'s tip, "Attach files (right click for more)"), and the menu moved to `plus_menu`;
   `composer_box` wraps the + in `halocord::upload_button`, whose right click sends the new
   `Event::PlusMenu`, with its arm.
+- `uploads.rs`: picked and dropped files go to `halocord::stage_over_limit` first (Big file upload).
+- `playback.rs`: a voice message's player takes `halocord::voice_save` (Voice download's save button).
+- Core `discord_voice/fakes.rs`: the fake camera's and fake stream's switches and what they send.
 - `sidebar/channels.rs`: the Direct Messages heading pushes the close all button when its plugin is on.
 - `message/mod.rs`: after the plugins' tags by an author's name, `halocord::message_timeout`'s
   clock (Show hidden things).

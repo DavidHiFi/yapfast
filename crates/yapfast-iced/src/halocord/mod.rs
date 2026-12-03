@@ -560,7 +560,10 @@ mod tests {
                 .map(|plugin| plugin.name)
                 .collect()
         };
-        assert_eq!(names("stereo"), ["Stereo loader", "User area"]);
+        assert_eq!(
+            names("stereo"),
+            ["Stereo loader", "User area", "Stereo guard"]
+        );
         assert_eq!(names("fake mute"), ["Fake mute", "User area"]);
         assert_eq!(names("crown"), ["Staff tag"]);
         assert!(names("zzz").is_empty());

@@ -49,6 +49,11 @@ impl Area {
 pub fn area(id: &str) -> Area {
     match id {
         id::STEREO
+        | id::MIC_SPAM_GUARD
+        | id::HALO_CALLS_REJOIN
+        | id::STEREO_GUARD
+        | id::VOICE_STATE_FIX
+        | id::AUTO_CAM_OFF
         | id::FAKE_MUTE
         | id::FAKE_DEAFEN
         | id::FAKE_CAMERA

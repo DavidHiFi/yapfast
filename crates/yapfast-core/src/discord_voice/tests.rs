@@ -538,7 +538,10 @@ impl Drop for FakesOff {
 /// fake camera is announced on the voice connection, and its end too.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs testing/fake_discord.ts and YAPFAST_DISCORD_TEST_SERVER"]
-#[allow(clippy::await_holding_lock)]
+#[allow(
+    clippy::await_holding_lock,
+    reason = "the lock keeps the fakes' switches this test's for its whole run"
+)]
 async fn the_fake_camera_and_stream_show_to_everyone() {
     assert!(
         yapfast_discord::client::test_server().is_some(),
