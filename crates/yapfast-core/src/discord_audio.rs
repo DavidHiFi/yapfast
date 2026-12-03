@@ -72,11 +72,13 @@ impl Hearing {
         *self.output.lock().unwrap() = output;
     }
 
-    /// Deafening stops the sounds playing, as in Discord.
+    /// Deafening stops the sounds playing, as in Discord, and nobody glows
+    /// as speaking while one can't hear them.
     pub fn set_deafened(&self, deafened: bool) {
         self.deafened.store(deafened, Ordering::Relaxed);
         if deafened {
             self.sounds.lock().unwrap().clear();
+            self.heard.lock().unwrap().clear();
         }
     }
 
@@ -108,6 +110,9 @@ impl Hearing {
 
 impl Listener for Hearing {
     fn tick(&self, voices: &[(u64, &[i16])]) {
+        if self.deafened.load(Ordering::Relaxed) {
+            return;
+        }
         let now = Instant::now();
         {
             let mut heard = self.heard.lock().unwrap();
@@ -116,9 +121,6 @@ impl Listener for Hearing {
                     heard.insert(*user, now);
                 }
             }
-        }
-        if self.deafened.load(Ordering::Relaxed) {
-            return;
         }
         let output = self.output.lock().unwrap();
         let Some(output) = output.as_ref() else {
@@ -1505,6 +1507,21 @@ mod tests {
         let hiss = vec![10i16; FRAME * 2];
         hearing.tick(&[(1, &speech), (2, &hiss)]);
         assert_eq!(hearing.speaking(), vec![1]);
+    }
+
+    #[test]
+    fn nobody_glows_while_deafened() {
+        let (ended, _) = tokio::sync::mpsc::unbounded_channel();
+        let hearing = Hearing::new(ended);
+        let speech = vec![8_000i16; FRAME * 2];
+        hearing.tick(&[(1, &speech)]);
+        hearing.set_deafened(true);
+        assert!(hearing.speaking().is_empty());
+        hearing.tick(&[(2, &speech)]);
+        assert!(hearing.speaking().is_empty());
+        hearing.set_deafened(false);
+        hearing.tick(&[(2, &speech)]);
+        assert_eq!(hearing.speaking(), vec![2]);
     }
 
     const MS: Duration = Duration::from_millis(1);
