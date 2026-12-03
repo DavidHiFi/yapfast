@@ -1196,7 +1196,10 @@ fn open_discord_microphone(
 
 /// The voice connection can discover people before the gateway lists them.
 /// Once the gateway has listed someone, its removal wins over stale voice
-/// packets until the connection stops reporting that user.
+/// packets until the connection stops reporting that user. The gateway
+/// placing them in another channel doesn't hide them: the voice server knows
+/// who is in this call, and says when they leave it, while the gateway's
+/// entry elsewhere can be one it never heard them leave.
 fn unlisted_call_users(
     snapshot: &Snapshot,
     channel: &str,
@@ -1214,17 +1217,6 @@ fn unlisted_call_users(
             .flatten()
             .filter_map(|member| member.user_id.parse::<u64>().ok()),
     );
-    if candidates.iter().any(|user| !gateway_seen.contains(user)) {
-        gateway_seen.extend(
-            snapshot
-                .voice
-                .iter()
-                .filter(|(room, _)| room.as_str() != channel)
-                .flat_map(|(_, members)| members)
-                .filter_map(|member| member.user_id.parse::<u64>().ok())
-                .filter(|user| candidates.contains(user)),
-        );
-    }
     let mut unlisted: Vec<_> = candidates.difference(gateway_seen).copied().collect();
     unlisted.sort_unstable();
     unlisted

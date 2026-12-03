@@ -90,7 +90,8 @@ impl CallStats {
 
     /// Learns who is in the call from a voice gateway message: op 11 lists
     /// those there, on joining and as each joins after; op 13 says who
-    /// left; speaking (5) and video (12) name someone there.
+    /// left; speaking (5), video (12), and the flags (18) and platform (20)
+    /// sent for each there name someone too.
     pub(crate) fn roster(&self, op: u64, data: &Value) {
         let id = |value: &Value| value.as_str().and_then(|id| id.parse::<u64>().ok());
         let mut stats = lock(&self.0);
@@ -114,7 +115,7 @@ impl CallStats {
                     stats.present.remove(place);
                 }
             }
-            5 | 12 => {
+            5 | 12 | 18 | 20 => {
                 if let Some(user) = id(&data["user_id"])
                     && let Err(place) = stats.present.binary_search(&user)
                 {
@@ -208,9 +209,11 @@ mod tests {
         stats.roster(11, &serde_json::json!({"user_ids": ["7", "3"]}));
         stats.roster(5, &serde_json::json!({"user_id": "9", "ssrc": 2}));
         stats.roster(11, &serde_json::json!({"user_ids": ["3"]}));
-        assert_eq!(stats.present(), [3, 7, 9]);
+        stats.roster(18, &serde_json::json!({"user_id": "4", "flags": 2}));
+        stats.roster(20, &serde_json::json!({"user_id": "5", "platform": 0}));
+        assert_eq!(stats.present(), [3, 4, 5, 7, 9]);
         stats.roster(13, &serde_json::json!({"user_id": "7"}));
-        assert_eq!(stats.present(), [3, 9]);
+        assert_eq!(stats.present(), [3, 4, 5, 9]);
         stats.roster_reset();
         assert!(stats.present().is_empty());
     }
