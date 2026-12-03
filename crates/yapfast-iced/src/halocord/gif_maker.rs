@@ -134,14 +134,15 @@ pub fn build(paths: &[PathBuf], delay: u32, width: u32) -> Result<PathBuf, Strin
         .clamp(1, 4096) as u32;
     drop(first);
     let folder = std::env::temp_dir().join("yapfast-gifs").join(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or_else(String::new, |since| {
+        SystemTime::now().duration_since(UNIX_EPOCH).map_or_else(
+            |_| String::new(),
+            |since| {
                 // Two made in the same moment get folders of their own.
                 static MADE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
                 let made = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 format!("{}-{made}", since.as_millis())
-            }),
+            },
+        ),
     );
     std::fs::create_dir_all(&folder)
         .map_err(|error| format!("Couldn't make room for the GIF: {error}."))?;
