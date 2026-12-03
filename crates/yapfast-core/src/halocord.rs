@@ -44,6 +44,15 @@ pub mod mic_guard;
 pub mod stereo_guard;
 pub mod voice_state_fix;
 pub mod auto_cam_off;
+// port3
+pub mod better_blocked_users;
+pub mod direct_message_opener;
+pub mod dead_members;
+pub mod message_fetch_timer;
+pub mod message_latency;
+pub mod more_user_tags;
+pub mod pause_invites_forever;
+pub mod sort_friends;
 
 use crate::{
     application::{Action, Application, Effect, INVITE_AGES, INVITE_USES},

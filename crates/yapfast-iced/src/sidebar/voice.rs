@@ -183,7 +183,11 @@ impl<'a> super::View<'a> {
                         person.id.clone(),
                     ))
                 });
-                face = face.push(controls::live_pill_in(theme, activity_themed, watch));
+                face = face.push(crate::halocord::viewers_tip(
+                    self.cx,
+                    live,
+                    controls::live_pill_in(theme, activity_themed, watch),
+                ));
             }
             let fake_local = live.is_some_and(|live| live.local);
             let fake_mute = fake_local && yapfast_core::halocord::fake_mute();
@@ -219,6 +223,14 @@ impl<'a> super::View<'a> {
             }
             if let Some(mark) = crate::halocord::unmute_mark(self.cx, person, live) {
                 face = face.push(mark);
+            }
+            if let Some(mark) = crate::halocord::fake_detector_mark(self.cx, person, live) {
+                face = face.push(mark);
+            }
+            if pointed {
+                for button in crate::halocord::person_buttons(self.cx, person, live) {
+                    face = face.push(button);
+                }
             }
             if let Some(marks) =
                 crate::halocord::name_marks(self.cx, &person.id, crate::halocord::Place::Voice)

@@ -1012,6 +1012,11 @@ impl Tracker {
                 for member in data["members"].as_array().into_iter().flatten() {
                     self.learn_member(guild, member);
                 }
+                // Asked by id, those who aren't members come back here.
+                let gone = data["not_found"].as_array().into_iter().flatten();
+                for user in gone.filter_map(Value::as_str) {
+                    self.write_names().not_found(guild, user);
+                }
                 true
             }
             // Discord sends STREAM_CREATE to the streamer and those who
@@ -1711,12 +1716,13 @@ impl Tracker {
         requests.sort_by(|(_, a), (_, b)| b.0.cmp(&a.0).then_with(|| b.2.cmp(&a.2)));
         requests
             .into_iter()
-            .map(|(user, (incoming, spam, _))| FriendRequest {
+            .map(|(user, (incoming, spam, since))| FriendRequest {
                 user_id: user.clone(),
                 name: names.user_name(user).unwrap_or("Discord user").to_owned(),
                 avatar: names.avatar(None, user),
                 incoming: *incoming,
                 spam: *spam,
+                since: crate::message::iso_ms(since),
             })
             .collect()
     }
@@ -3040,6 +3046,23 @@ mod tests {
                 .map(|request| (request.name.clone(), request.incoming, request.spam))
                 .collect()
         };
+        // Each keeps when it was sent, for SortFriends' dates.
+        let since: Vec<_> = tracker
+            .snapshot()
+            .friend_requests
+            .iter()
+            .map(|request| request.since)
+            .collect();
+        assert_eq!(
+            since,
+            [
+                "2026-10-03T10:00:00+00:00",
+                "2026-10-01T10:00:00+00:00",
+                "2026-10-02T10:00:00+00:00"
+            ]
+            .map(crate::message::iso_ms)
+        );
+        assert!(since.iter().all(Option::is_some));
         assert_eq!(
             listed(&mut tracker),
             [

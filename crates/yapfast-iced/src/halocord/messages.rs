@@ -188,6 +188,7 @@ pub fn notes<'a>(
                 .wrapping(text::Wrapping::None),
         );
     }
+    content = super::port_calls2::seen_note(ctx, message, content);
     let history = message_logger::history(&message.item);
     if history.is_empty() || message.deleted {
         return content;

@@ -1966,6 +1966,7 @@ impl OpenChannel {
             notice: chat_notice(message),
         };
         crate::halocord::message_logger::mark(&mut row, &message.id);
+        crate::halocord::message_latency::note(&message.id, message.nonce.as_deref());
         row
     }
 

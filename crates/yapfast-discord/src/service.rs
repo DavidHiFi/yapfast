@@ -224,6 +224,9 @@ pub struct FriendRequest {
     pub incoming: bool,
     /// Discord took it for spam.
     pub spam: bool,
+    /// When it was sent, in Unix milliseconds, when Discord says.
+    #[serde(default)]
+    pub since: Option<u64>,
 }
 
 /// Someone this account blocked, as the blocked list shows them.
@@ -2406,6 +2409,25 @@ impl Discord {
         dms: bool,
         hours: u8,
     ) -> Result<(Option<u64>, Option<u64>)> {
+        // No hours: invites paused until resumed, by the server's
+        // INVITES_DISABLED feature (HaloCord's Pause invites forever), and
+        // DMs for a day. Any other choice takes the feature off.
+        let forever = hours == 0;
+        let settings = self.guild_settings(guild).await?;
+        if settings.has("INVITES_DISABLED") != (forever && invites) {
+            let mut features = settings.features;
+            features.retain(|feature| feature != "INVITES_DISABLED");
+            if forever && invites {
+                features.push("INVITES_DISABLED".to_owned());
+            }
+            let body = serde_json::json!({ "features": features });
+            self.api.modify_guild(guild, &body).await?;
+        }
+        let (invites, hours) = if forever {
+            (false, 24)
+        } else {
+            (invites, hours)
+        };
         let until = (invites || dms).then(|| {
             let end = std::time::SystemTime::now()
                 + std::time::Duration::from_secs(u64::from(hours) * 3600);

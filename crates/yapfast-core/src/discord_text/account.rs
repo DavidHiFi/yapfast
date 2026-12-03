@@ -27,7 +27,7 @@ pub(super) fn command(
     // Matrix looks for people too.
     if let Command::FindPeople { query } = &command {
         if let Ok(discord) = discord {
-            let people = discord
+            let mut people = discord
                 .find_people(query)
                 .into_iter()
                 .map(|person| Contact {
@@ -42,6 +42,9 @@ pub(super) fn command(
                     discord: true,
                 })
                 .collect();
+            // HaloCord's Direct message opener: a typed user id.
+            let me = discord.snapshots().borrow().user_id.clone();
+            crate::halocord::direct_message_opener::offer(query, me.as_deref(), &mut people);
             let _ = events.send(Event::People {
                 query: query.clone(),
                 discord: true,

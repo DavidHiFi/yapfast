@@ -52,6 +52,8 @@ mod menus;
 mod messages;
 mod own3_calls;
 mod own3_voice;
+mod port3;
+mod port_calls2;
 mod port_media;
 mod port_messages;
 mod port_misc;
@@ -111,6 +113,10 @@ pub use menus::{decoration_page, song_links, song_page};
 pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, message_ink, notes};
 pub use own3_calls::rejoin_call;
 pub use own3_voice::{auto_cam_off, spare_friends};
+pub use port_calls2::{
+    Calls2, anti_move, fake_detector_mark, message as calls2_message, notification_gain,
+    person_buttons, random_settle, solo_audio, soloed, stage_over_limit, viewers_tip, voice_save,
+};
 pub use port_media::message_buttons as song_buttons;
 #[cfg(test)]
 pub use port_media::{Media, ids::*};
@@ -249,6 +255,27 @@ pub mod id {
     pub const STEREO_GUARD: &str = "stereo-guard";
     pub const VOICE_STATE_FIX: &str = "voice-state-fix";
     pub const AUTO_CAM_OFF: &str = "auto-cam-off";
+    // port-calls2
+    pub const CANCEL_FRIEND_REQUEST: &str = "cancel-friend-request";
+    pub const VOICE_DOWNLOAD: &str = "voice-download";
+    pub const DM_READ_RECEIPT: &str = "dm-read-receipt";
+    pub const NOTIFICATION_VOLUME: &str = "notification-volume";
+    pub const FAKE_DETECTOR: &str = "fake-detector";
+    pub const ANTI_MOVE: &str = "anti-move";
+    pub const WHOS_WATCHING: &str = "whos-watching";
+    pub const VOICE_BUTTONS: &str = "voice-buttons";
+    pub const SOLO_AUDIO: &str = "solo-audio";
+    pub const RANDOM_VOICE: &str = "random-voice";
+    pub const BIG_FILE_UPLOAD: &str = "big-file-upload";
+    // port3
+    pub const DEAD_MEMBERS: &str = "dead-members";
+    pub const MESSAGE_LATENCY: &str = "message-latency";
+    pub const MORE_USER_TAGS: &str = "more-user-tags";
+    pub const PAUSE_INVITES_FOREVER: &str = "pause-invites-forever";
+    pub const SORT_FRIENDS: &str = "sort-friends";
+    pub const MESSAGE_FETCH_TIMER: &str = "message-fetch-timer";
+    pub const BETTER_BLOCKED_USERS: &str = "better-blocked-users";
+    pub const DIRECT_MESSAGE_OPENER: &str = "direct-message-opener";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -361,6 +388,27 @@ pub static PLUGINS: &[Plugin] = &[
     own3_voice::STEREO_GUARD,
     own3_voice::VOICE_STATE_FIX,
     own3_voice::AUTO_CAM_OFF,
+    // port-calls2
+    port_calls2::CANCEL_FRIEND_REQUEST,
+    port_calls2::VOICE_DOWNLOAD,
+    port_calls2::DM_READ_RECEIPT,
+    port_calls2::NOTIFICATION_VOLUME,
+    port_calls2::FAKE_DETECTOR,
+    port_calls2::ANTI_MOVE,
+    port_calls2::WHOS_WATCHING,
+    port_calls2::VOICE_BUTTONS,
+    port_calls2::SOLO_AUDIO,
+    port_calls2::RANDOM_VOICE,
+    port_calls2::BIG_FILE_UPLOAD,
+    // port3
+    port3::DEAD_MEMBERS,
+    port3::MESSAGE_LATENCY,
+    port3::MORE_USER_TAGS,
+    port3::PAUSE_INVITES_FOREVER,
+    port3::SORT_FRIENDS,
+    port3::MESSAGE_FETCH_TIMER,
+    port3::BETTER_BLOCKED_USERS,
+    port3::DIRECT_MESSAGE_OPENER,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what
@@ -431,6 +479,9 @@ pub enum Event {
     /// Disguise: the clipboard's text, read for this person's "Name from
     /// clipboard".
     DisguiseName(String, Option<String>),
+    // port-calls2
+    /// The calls plugins' own messages (`port_calls2.rs`).
+    Calls2(port_calls2::Calls2),
 }
 
 /// Carries out a plugin's message.
@@ -466,6 +517,7 @@ pub fn update(app: &mut crate::app::App, event: Event) -> iced::Task<crate::app:
         Event::DisguiseName(person, text) => {
             disguise::from_clipboard(app, &person, text.as_deref());
         }
+        Event::Calls2(calls2) => return port_calls2::update(app, calls2),
     }
     iced::Task::none()
 }

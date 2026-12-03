@@ -83,6 +83,29 @@ const PAGE_SIZES: [&str; 4] = ["12", "25", "50", "100"];
 const PAUSES: [&str; 6] = [
     "1 hour", "2 hours", "4 hours", "6 hours", "12 hours", "24 hours",
 ];
+/// Pause invites forever's choice, after the hours.
+const UNTIL_RESUMED: &str = "Until I resume";
+
+/// The dropdown's row for a pause of `hours`; the pause with no end is the
+/// row after the hours.
+fn pause_choice(hours: u8) -> usize {
+    if hours == yapfast_core::halocord::pause_invites_forever::FOREVER {
+        return PAUSE_HOURS.len();
+    }
+    PAUSE_HOURS
+        .iter()
+        .position(|known| *known == hours)
+        .unwrap_or(1)
+}
+
+/// The hours a dropdown row stands for.
+fn pause_hours(index: usize) -> u8 {
+    PAUSE_HOURS
+        .get(index)
+        .copied()
+        .unwrap_or(yapfast_core::halocord::pause_invites_forever::FOREVER)
+}
+
 /// Discord's ids count milliseconds from 2015.
 const DISCORD_EPOCH: u64 = 1_420_070_400_000;
 
@@ -823,17 +846,18 @@ impl<'a> View<'a> {
         let draft = page.security.as_ref()?;
         let theme = self.cx.look.theme;
         let ready = !draft.saving;
+        // HaloCord's Pause invites forever adds a pause with no end.
+        let forever = yapfast_core::halocord::pause_invites_forever::on();
+        let mut names: Vec<String> = PAUSES.iter().map(|name| (*name).to_owned()).collect();
+        if forever {
+            names.push(UNTIL_RESUMED.to_owned());
+        }
         let hours = form::dropdown(
-            PAUSES.iter().map(|name| (*name).to_owned()).collect(),
-            Some(
-                PAUSE_HOURS
-                    .iter()
-                    .position(|hours| *hours == draft.hours)
-                    .unwrap_or(1),
-            ),
+            names,
+            Some(pause_choice(draft.hours)),
             screen.open == Some(Drop::PauseHours),
             message(Settings::Drop(Drop::PauseHours)),
-            |index| invite(InviteInput::Hours(PAUSE_HOURS[index])),
+            |index| invite(InviteInput::Hours(pause_hours(index))),
         )
         .enabled(ready)
         .view(self.cx.look);
@@ -892,5 +916,19 @@ impl<'a> View<'a> {
             None,
             invite(InviteInput::CloseSecurity),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use yapfast_core::halocord::pause_invites_forever::FOREVER;
+
+    #[test]
+    fn until_resumed_is_the_row_after_the_hours() {
+        assert_eq!(pause_choice(6), 3);
+        assert_eq!(pause_choice(FOREVER), PAUSES.len());
+        assert_eq!(pause_hours(PAUSES.len()), FOREVER);
+        assert_eq!(pause_hours(0), 1);
     }
 }

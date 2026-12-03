@@ -574,7 +574,11 @@ pub fn voice_card<'a>(
         let mute = mouse_area(slot)
             .on_enter(Message::Voice(Event::VolumeHover(item.clone(), true)))
             .on_exit(Message::Voice(Event::VolumeHover(item.clone(), false)));
-        card = card.push(row![speed, mute].spacing(4).align_y(Alignment::Center));
+        let mut hover = row![speed, mute].spacing(4).align_y(Alignment::Center);
+        if let Some(save) = crate::halocord::voice_save(ctx, message) {
+            hover = hover.push(save);
+        }
+        card = card.push(hover);
     }
     let ground = theme.sidebar;
     let pill = container(card)

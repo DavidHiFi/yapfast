@@ -155,6 +155,7 @@ fn requests_list_someone_once_with_their_message() {
         avatar: None,
         incoming,
         spam,
+        since: None,
     };
     change(&mut app, |state| {
         // Lena asked to be friends and wrote too, Max was asked by this
@@ -473,6 +474,7 @@ fn a_discord_dm_offers_add_friend_or_accept_in_its_opening() {
             avatar: None,
             incoming: true,
             spam: false,
+            since: None,
         }];
     });
     assert_eq!(app.header.befriend, Some((riley.clone(), true)));
@@ -1029,6 +1031,7 @@ fn a_message_requests_time_today_follows_the_12_hour_clock() {
             avatar: None,
             incoming: true,
             spam: false,
+            since: None,
         }];
         let template = (*state.rooms[0]).clone();
         state.rooms.push(Arc::new(ChatRoom {

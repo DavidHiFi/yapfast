@@ -38,6 +38,22 @@ whole list to carry across.
     one) and Bulk friend remove (rows to pick friends, then Yapfast's own Unfriend question
     for each in turn), plus the entries of Last active, Notify user changes and Relationship
     notifier, whose work is in the core.
+  - `port_calls2.rs`: the calls plugins that need the window (port-calls2): Cancel friend
+    request (the menu row that takes a sent request back), Voice download (the Save button
+    on a voice message's player), DM read receipt (the Seen note under your messages of a
+    direct chat, with "typing..."), Notification volume (the gain applied to the message
+    and mention sounds in `call::play`), Fake detector (the Faking mute and Faking deafen
+    marks in the voice lists), Anti-move (`anti_move`, the voice channel it guards and the
+    one join it answers), Who's watching (the tip on a LIVE pill saying who watches that
+    stream), Voice buttons (Chat and Mute by a name in the voice lists, `person_buttons`),
+    Solo audio (a voice menu row and the background volume the others keep, `solo_audio`),
+    Random voice (the card's button that joins a channel that fits, `random_voice`) and
+    Big file upload (the too-large files staged at the window go to Catbox or Litterbox
+    instead, `stage_over_limit`, their links landing in the message box).
+  - `port3.rs`: the third port's entries (port3): Dead members, Message latency (its least
+    delay, old Android and own-message settings), More user tags (a switch per tag) and
+    Pause invites forever, Sort friends, Message fetch timer (its quick-loads switch), Better
+    blocked users and Direct message opener, whose work is in the core.
 - `crates/yapfast-core/src/halocord/last_active.rs`, `watch_user.rs`, `relationship_notifier.rs`
   and `bulk_friend_remove.rs`: Last active (a menu row that searches `from:<id>`), Notify user
   changes (notifications when a watched person comes online, goes offline or changes voice
@@ -132,6 +148,31 @@ whole list to carry across.
 - `crates/yapfast-core/src/halocord/staff.rs`: the staff tag plugin's hook (owner,
   admin and mod by names in chat), its crown and role-colour switches, and `tag_of`, the
   tag by a name outside chat (member list, voice channels, profiles).
+- `crates/yapfast-core/src/halocord/dead_members.rs`, `message_latency.rs` and
+  `more_user_tags.rs` (port3): Dead members (a greyed Left tag for an author who left the
+  server, from `left_server`), Message latency (a tag for a message that reached Discord late:
+  `note` keeps each live message's gap between its nonce and its id, the old Android fix and
+  the amber, red and grey tones as Vencord has them) and More user tags (Owner, Admin, Staff,
+  Mod, VC Mod and Chat Mod by permissions from `member_standing`, the first shown that fits).
+- `crates/yapfast-core/src/halocord/pause_invites_forever.rs` (port3): Pause invites forever's
+  switch and its pause with no end (`FOREVER`, 0 hours). `people_input.rs` takes it as Security
+  Actions' hours only while the plugin is on; `server_settings/invites.rs` opens the dialog on it
+  when the server has `INVITES_DISABLED` and sets or clears that feature once a save goes through;
+  the window's `server_settings/people.rs` lists "Until I resume" after the hours; and
+  `yapfast-discord`'s `service.rs` `pause_server` turns the feature on for it, off for any other
+  choice, pausing DMs for a day. The test is in `application/tests/people.rs`.
+- `crates/yapfast-core/src/halocord/better_blocked_users.rs` (port3): Better blocked users'
+  switch and its search (`finds`). The window's `settings/pages/discord.rs` puts the box over the
+  blocked accounts and lists what it finds.
+- `crates/yapfast-core/src/halocord/direct_message_opener.rs` (port3): Direct message opener's
+  switch and `offer`, which `discord_text/account.rs` calls on the new DM box's Discord search so
+  a typed user id comes up as someone to message.
+- `crates/yapfast-core/src/halocord/message_fetch_timer.rs` (port3): Message fetch timer. Hook 2
+  starts a channel's clock as `Command::Open` goes out, hook 1 stops it at the `Latest` page of
+  `Event::HistoryLoaded`, and the window's `header.rs` writes `shown` in the top bar.
+- `crates/yapfast-core/src/halocord/sort_friends.rs` (port3): Sort friends' switch and the day a
+  friend request was sent (`sent_on`). `yapfast-discord`'s `service/tracker.rs` hands each
+  request its `since`, and the window's `friends/requests.rs` adds the day to the request's row.
 - `crates/yapfast-core/src/halocord/copy_user_mention.rs`: Copy mention in a
   Discord user's menu.
 - `crates/yapfast-core/src/halocord/copy_media_link.rs`: Copy file link in a file's
@@ -693,9 +734,11 @@ Core (`yapfast-core`):
 - `chat.rs`: `DiscordCommand::Republish`, the command that arm sends.
 - `discord_text/open_channel.rs`: `message_logger` calls where a message is deleted or
   edited (skipped for a message only you see and for a listed channel or server),
-  `fake_dms::merge` in `publish`, and `message_logger::mark` in `render`.
+  `fake_dms::merge` in `publish`, and `message_logger::mark` and `message_latency::note`
+  (the message's nonce) in `render`.
 - `application/members.rs`: `member_standing(place, user)`, whether a member owns the
-  server and what it lets them do (the staff tag reads it).
+  server and what it lets them do (the staff tag reads it), and `left_server(place, user)`,
+  whether Discord said a member left (Dead members reads it).
 - `volume.rs`: `most()` in place of `MAX` in `set` (`MAX`, or what the Volume booster's cap
   allows), and `from_slider` / `to_slider` carry on in a line past 200.
 - `discord_voice.rs`: both `set_self` calls send `halocord::voice_state(muted, deafened)`.
@@ -729,7 +772,10 @@ Discord (`yapfast-discord`):
 - `lib.rs`: `pub mod halocord;`.
 - `member_list.rs`: `presence` and the member list's rows call `halocord::note` with the
   presence (one line each).
-- `service/tracker.rs`: `presence` calls `halocord::note` (one line).
+- `service/tracker.rs`: `presence` calls `halocord::note` (one line). A members chunk's
+  `not_found` ids go to `Names::not_found` (Dead members).
+- `message.rs`: `Names` keeps `left`, those Discord said left a server (`forget_member`,
+  `not_found`; `learn_member` takes them off), read by `left`.
 - `service/session.rs`: a `halo: halocord::presence::Watch` field on `Session`
   (made beside `away_changes`), a select arm that waits on `halo.due()` and sends
   the presence again, `halo.apply(&mut presence)` after `own_activity::merge` in

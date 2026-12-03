@@ -393,6 +393,18 @@ impl Application {
         Some((owner, server.server_permissions(user, &roles)))
     }
 
+    /// Whether `user` is no longer in the Discord server a place names, as
+    /// far as Discord has said: it told of them leaving, or a lookup found
+    /// no such member. HaloCord's Dead members reads it (docs/halocord.md).
+    #[cfg(feature = "discord")]
+    pub fn left_server(&self, place: &str, user: &str) -> bool {
+        self.discord_place(place).is_some_and(|(server, _, _)| {
+            self.discord
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.names.read().left(&server.id, user))
+        })
+    }
+
     /// Whether this account may act on another member as `permission`
     /// allows: it holds it and outranks them, which leaves out itself and
     /// the owner.

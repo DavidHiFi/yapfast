@@ -107,7 +107,7 @@ pub(in crate::call) fn open_voice_menu(
     let developer = app.layout.developer_mode;
     let voice = &state.voice;
     let mut group = None;
-    let rows: Vec<MenuRow> = choices
+    let mut rows: Vec<MenuRow> = choices
         .into_iter()
         .filter(|choice| developer || *choice != MenuChoice::CopyId)
         .map(|choice| {
@@ -144,6 +144,22 @@ pub(in crate::call) fn open_voice_menu(
             row
         })
         .collect();
+    // HaloCord's Solo audio (docs/halocord.md): solo them, or stop.
+    if !local && app.layout.halocord.is(crate::halocord::SOLO_AUDIO) {
+        let soloed = crate::halocord::soloed(&person);
+        let mut row = crate::menus::MenuRow::new(
+            MenuAct::Plugin,
+            if soloed {
+                "Stop soloing"
+            } else {
+                "Solo audio"
+            },
+            crate::pictures::Icon::Volume,
+        );
+        row.separated = true;
+        row.key = format!("{}/solo", crate::halocord::SOLO_AUDIO);
+        rows.push(row);
+    }
     if rows.is_empty() && volumes.is_none() {
         return Task::none();
     }

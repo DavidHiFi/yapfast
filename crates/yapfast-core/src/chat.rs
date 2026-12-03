@@ -279,6 +279,8 @@ pub struct FriendRequest {
     pub incoming: bool,
     /// Discord took it for spam.
     pub spam: bool,
+    /// When it was sent, in Unix milliseconds, when Discord says.
+    pub since: Option<u64>,
 }
 
 /// Someone the Discord account blocked, as the blocked list shows them.

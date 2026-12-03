@@ -22,7 +22,8 @@ use super::*;
 /// who may also mute, deafen and move members in voice. Dave, server
 /// muted, and Alice, on another client, are in the voice channel Lounge,
 /// "discord:10:12"; Den, "13", is another, and Vault, "14", is closed to
-/// everyone but Leads.
+/// everyone but Leads. Eve, "5", left the server: a lookup found no such
+/// member.
 pub fn member_server(alice: &[&str]) -> Application {
     let bits = |bits: u64| bits.to_string();
     let staff = permission::KICK_MEMBERS
@@ -80,6 +81,7 @@ pub fn member_server(alice: &[&str]) -> Application {
         );
     }
     names.learn_user(&json!({"id": "8", "username": "helper", "bot": true}));
+    names.not_found("10", "5");
     let mut app = Application::default();
     app.apply(Event::Discord(Arc::new(Snapshot {
         status: Status::Online,
