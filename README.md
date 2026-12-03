@@ -189,7 +189,7 @@ interested. Folders show up as they do in Discord.
   are under Apps in a message's or a person's menu. Discord's own links to servers, channels, messages and profiles open in
   Yapfast, including one handed to it by the desktop.
 - **Threads**: start one from a message, browse a channel's threads, join or
-  leave one, and read it beside its channel.
+  leave one, close or lock it, and read it beside its channel.
 - **Search** a whole server with Discord's filters, and browse a channel's pins.
 - **Profiles** as Discord draws them: badges, server tags, avatar decorations,
   nameplates, name styles, profile effects and frames, what others are doing

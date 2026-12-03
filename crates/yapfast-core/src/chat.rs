@@ -3208,6 +3208,15 @@ pub enum DiscordCommand {
         join: bool,
         location: &'static str,
     },
+    /// Close a Discord thread, by its room id, or open it again, by
+    /// `archived`, and lock it or unlock it by `locked`; one left out stays.
+    /// Snapshots show it once Discord confirms it, and a failure comes back
+    /// as [`Event::Error`].
+    EditThread {
+        room: String,
+        archived: Option<bool>,
+        locked: Option<bool>,
+    },
     /// Move a Discord server's channels and categories, by the server's id,
     /// as dragging them in its channel list does, locking the permissions
     /// of the channel `lock` names, by room id, to its new category's.

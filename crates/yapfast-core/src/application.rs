@@ -2353,6 +2353,12 @@ pub enum Action {
         join: bool,
         location: &'static str,
     },
+    /// Close, open, lock or unlock a Discord thread, by its room id, as its
+    /// menu's [`MenuChoice::CloseThread`] and the rest do.
+    EditThread {
+        room: String,
+        choice: MenuChoice,
+    },
     /// Open the invite dialog of a Discord server, by its server id, or of
     /// a channel, by its room id, which makes a link at once; make another
     /// that lasts `max_age` seconds, 0 for good, and works `max_uses`
@@ -4147,6 +4153,7 @@ impl Application {
                 join,
                 location,
             } => self.join_thread(room, join, location),
+            Action::EditThread { room, choice } => self.edit_thread(room, choice),
             Action::OpenInvite(place) => self.open_invite(place),
             Action::MakeInvite { max_age, max_uses } => self.make_invite(max_age, max_uses),
             Action::CloseInvite => {

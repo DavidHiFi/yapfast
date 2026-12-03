@@ -1474,6 +1474,7 @@ pub(super) fn command(
         | DiscordCommand::FollowChannel { .. }
         | DiscordCommand::ShowAllChannels { .. }
         | DiscordCommand::JoinThread { .. }
+        | DiscordCommand::EditThread { .. }
         | DiscordCommand::Member { .. }),
     ) = command
     {
@@ -1964,6 +1965,19 @@ fn change_person(
                     "join the thread"
                 } else {
                     "leave the thread"
+                },
+            ),
+            DiscordCommand::EditThread {
+                room,
+                archived,
+                locked,
+            } => (
+                discord.edit_thread(&channel(&room), archived, locked).await,
+                match (archived, locked) {
+                    (Some(true), _) => "close the thread",
+                    (Some(false), _) => "open the thread",
+                    (None, Some(true)) => "lock the thread",
+                    (None, _) => "unlock the thread",
                 },
             ),
             DiscordCommand::Mute { room, muting } => {

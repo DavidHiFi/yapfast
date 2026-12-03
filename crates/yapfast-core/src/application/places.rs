@@ -377,6 +377,13 @@ impl Application {
                     },
                 );
             }
+            // Closing and locking it go before its link, as in Discord's
+            // menu.
+            let at = choices
+                .iter()
+                .position(|choice| *choice == MenuChoice::CopyLink)
+                .unwrap_or(choices.len());
+            choices.splice(at..at, self.thread_controls(id));
             return choices;
         }
         if self.state.discord_online
@@ -482,6 +489,65 @@ impl Application {
         self.thread_state(room)
             .map(|(joined, _)| joined)
             .filter(|_| self.state.discord_online)
+    }
+
+    /// What closing and locking a Discord thread, by its room id, this
+    /// account may do, as Discord's thread menu offers: its starter, or one
+    /// who may manage threads, closes it or opens it again, and only one who
+    /// may manage threads locks or unlocks it, or opens it while locked.
+    /// Nothing while Discord is away.
+    fn thread_controls(&self, room: &str) -> Vec<MenuChoice> {
+        let mut choices = Vec::new();
+        #[cfg(feature = "discord")]
+        if self.state.discord_online
+            && let Some((server, Some(channel), me)) = self.discord_place(room)
+            && let Some(thread) = server
+                .server
+                .channel(channel)
+                .and_then(|channel| channel.thread.as_ref())
+        {
+            let manages = self.may(room, Permission::ManageThreads);
+            let started = thread.owner.as_deref() == Some(me);
+            if manages || (started && !thread.locked) {
+                choices.push(if thread.archived {
+                    MenuChoice::OpenThread
+                } else {
+                    MenuChoice::CloseThread
+                });
+            }
+            if manages {
+                choices.push(if thread.locked {
+                    MenuChoice::UnlockThread
+                } else {
+                    MenuChoice::LockThread
+                });
+            }
+        }
+        #[cfg(not(feature = "discord"))]
+        let _ = room;
+        choices
+    }
+
+    /// Closes, opens, locks or unlocks a Discord thread from its menu, while
+    /// the menu offers it. Discord's THREAD_UPDATE shows the change.
+    pub(super) fn edit_thread(&self, room: String, choice: MenuChoice) -> Vec<Effect> {
+        let (archived, locked) = match choice {
+            MenuChoice::CloseThread => (Some(true), None),
+            MenuChoice::OpenThread => (Some(false), None),
+            MenuChoice::LockThread => (None, Some(true)),
+            MenuChoice::UnlockThread => (None, Some(false)),
+            _ => return vec![],
+        };
+        if !self.menu_choices(&room).contains(&choice) {
+            return vec![];
+        }
+        vec![Effect::Backend(Command::Discord(
+            DiscordCommand::EditThread {
+                room,
+                archived,
+                locked,
+            },
+        ))]
     }
 
     /// What a Discord thread header's More menu offers, by its room id, as

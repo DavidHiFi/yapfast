@@ -1074,3 +1074,130 @@ fn a_forum_post_needs_a_title_a_message_and_a_tag_the_forum_requires() {
     assert!(app.state.new_post().is_some());
     assert_eq!(app.state.staged().len(), 1);
 }
+
+#[test]
+#[cfg(feature = "discord")]
+fn a_thread_closes_and_locks_as_its_starter_or_a_manager_may() {
+    use yapfast_discord::{
+        ready::{Channel, Server, Thread},
+        service::{Snapshot, Status},
+    };
+    let snapshot = |owner: Option<&str>, archived: bool, locked: bool| Snapshot {
+        status: Status::Online,
+        user_id: Some("1".into()),
+        servers: vec![MarkedServer::from(Server {
+            id: "10".into(),
+            name: "Test".into(),
+            owner_id: owner.map(Into::into),
+            text_channels: vec![Channel {
+                id: "21".into(),
+                name: "general".into(),
+                ..Default::default()
+            }],
+            threads: vec![Channel {
+                id: "30".into(),
+                name: "Plans".into(),
+                parent: Some("21".into()),
+                thread: Some(Box::new(Thread {
+                    owner: Some("1".into()),
+                    joined: true,
+                    archived,
+                    locked,
+                    ..Default::default()
+                })),
+                ..Default::default()
+            }],
+            ..Default::default()
+        })],
+        // On screen, as a closed thread lists only while it shows.
+        viewing: vec!["30".into()],
+        ..Default::default()
+    };
+    let thread = "discord:10:30";
+    let controls = |app: &Application| {
+        app.menu_choices(thread)
+            .into_iter()
+            .filter(|choice| {
+                matches!(
+                    choice,
+                    MenuChoice::CloseThread
+                        | MenuChoice::OpenThread
+                        | MenuChoice::LockThread
+                        | MenuChoice::UnlockThread
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let edit = |choice| Action::EditThread {
+        room: thread.into(),
+        choice,
+    };
+    let mut app = connected();
+
+    // Its starter closes it, before its link, and can't lock it.
+    app.apply(discord_event(snapshot(None, false, false)));
+    assert_eq!(controls(&app), [MenuChoice::CloseThread]);
+    let choices = app.menu_choices(thread);
+    let at = |choice| choices.iter().position(|c| *c == choice).unwrap();
+    assert!(at(MenuChoice::CloseThread) < at(MenuChoice::CopyLink));
+    assert!(matches!(
+        app.dispatch(edit(MenuChoice::CloseThread)).as_slice(),
+        [Effect::Backend(Command::Discord(DiscordCommand::EditThread {
+            room,
+            archived: Some(true),
+            locked: None,
+        }))] if room == thread
+    ));
+    assert!(app.dispatch(edit(MenuChoice::LockThread)).is_empty());
+    // A closed one opens again.
+    app.apply(discord_event(snapshot(None, true, false)));
+    assert_eq!(controls(&app), [MenuChoice::OpenThread]);
+    assert!(matches!(
+        app.dispatch(edit(MenuChoice::OpenThread)).as_slice(),
+        [Effect::Backend(Command::Discord(
+            DiscordCommand::EditThread {
+                archived: Some(false),
+                locked: None,
+                ..
+            }
+        ))]
+    ));
+    // Locked, only a manager opens it.
+    app.apply(discord_event(snapshot(None, true, true)));
+    assert!(controls(&app).is_empty());
+    assert!(app.dispatch(edit(MenuChoice::OpenThread)).is_empty());
+
+    // The server's owner may manage threads: it opens and unlocks it.
+    app.apply(discord_event(snapshot(Some("1"), true, true)));
+    assert_eq!(
+        controls(&app),
+        [MenuChoice::OpenThread, MenuChoice::UnlockThread]
+    );
+    assert!(matches!(
+        app.dispatch(edit(MenuChoice::UnlockThread)).as_slice(),
+        [Effect::Backend(Command::Discord(
+            DiscordCommand::EditThread {
+                archived: None,
+                locked: Some(false),
+                ..
+            }
+        ))]
+    ));
+    app.apply(discord_event(snapshot(Some("1"), false, false)));
+    assert_eq!(
+        controls(&app),
+        [MenuChoice::CloseThread, MenuChoice::LockThread]
+    );
+    assert!(matches!(
+        app.dispatch(edit(MenuChoice::LockThread)).as_slice(),
+        [Effect::Backend(Command::Discord(
+            DiscordCommand::EditThread {
+                archived: None,
+                locked: Some(true),
+                ..
+            }
+        ))]
+    ));
+    // Not a thread's choice does nothing.
+    assert!(app.dispatch(edit(MenuChoice::CopyId)).is_empty());
+}

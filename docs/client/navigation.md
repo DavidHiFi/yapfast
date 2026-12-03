@@ -131,7 +131,8 @@ and Show all channels are boxes ticked in place. A channel's or category's
 mutes it the same way and picks its level (or its category's or server's
 default, named under it); the header's bell opens the open channel's
 mute and levels under it, 6 px down from its left edge. Pin and Unpin, Add to and Remove from the channel list,
-Unfollow category, Join and Leave thread, Invite, Create channel and
+Unfollow category, Join and Leave thread, Close, Open, Lock and Unlock
+thread, Invite, Create channel and
 category, Duplicate and Delete, and Leave server go to the core, those
 that ask first or need more opening their dialog (see
 [dialogs](dialogs.md)). A menu

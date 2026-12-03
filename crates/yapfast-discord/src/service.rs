@@ -4062,6 +4062,25 @@ impl Discord {
         self.api.thread_member(thread, join, location).await
     }
 
+    /// Closes a thread, or opens it again, by `archived`, and locks it or
+    /// unlocks it by `locked`; one left out stays as it is. Its
+    /// THREAD_UPDATE shows the change.
+    pub async fn edit_thread(
+        &self,
+        thread: &str,
+        archived: Option<bool>,
+        locked: Option<bool>,
+    ) -> Result<()> {
+        let mut body = json!({});
+        if let Some(archived) = archived {
+            body["archived"] = json!(archived);
+        }
+        if let Some(locked) = locked {
+            body["locked"] = json!(locked);
+        }
+        self.api.edit_channel(thread, &body).await
+    }
+
     /// Leaves a server this account doesn't own. Snapshots drop it once its
     /// GUILD_DELETE comes.
     pub async fn leave_server(&self, guild: &str) -> Result<()> {
