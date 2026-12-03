@@ -133,6 +133,16 @@ pub fn area(id: &str) -> Area {
         | id::RELATIONSHIP_NOTIFIER
         | id::BULK_FRIEND_REMOVE => Area::Members,
         id::FOLLOW_USER => Area::Voice,
+        // port-calls2
+        id::CANCEL_FRIEND_REQUEST => Area::Menus,
+        id::VOICE_DOWNLOAD
+        | id::FAKE_DETECTOR
+        | id::ANTI_MOVE
+        | id::WHOS_WATCHING
+        | id::VOICE_BUTTONS
+        | id::SOLO_AUDIO
+        | id::RANDOM_VOICE => Area::Voice,
+        id::DM_READ_RECEIPT | id::NOTIFICATION_VOLUME | id::BIG_FILE_UPLOAD => Area::Chat,
         _ => super::port_media::area(id).unwrap_or(Area::Other),
     }
 }

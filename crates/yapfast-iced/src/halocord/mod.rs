@@ -55,6 +55,7 @@ mod port_messages;
 mod port_misc;
 mod port_servers;
 mod port_users;
+mod port_calls2;
 mod presence;
 mod profile_copy;
 mod rail_top;
@@ -115,6 +116,10 @@ pub use port_servers::{new_servers, profile_server};
 pub use port_users::follow_user;
 pub use rail_top::rail_top;
 pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_request_badge};
+pub use port_calls2::{
+    Calls2, anti_move, fake_detector_mark, message as calls2_message, notification_gain,
+    person_buttons, random_settle, solo_audio, soloed, stage_over_limit, viewers_tip, voice_save,
+};
 #[cfg(test)]
 pub use song_buttons::known as song_buttons_known;
 pub use user_colors::{dm_name_color, load_user_colors, name_color};
@@ -239,6 +244,18 @@ pub mod id {
     pub const RELATIONSHIP_NOTIFIER: &str = "relationship-notifier";
     pub const FOLLOW_USER: &str = "follow-user";
     pub const BULK_FRIEND_REMOVE: &str = "bulk-friend-remove";
+    // port-calls2
+    pub const CANCEL_FRIEND_REQUEST: &str = "cancel-friend-request";
+    pub const VOICE_DOWNLOAD: &str = "voice-download";
+    pub const DM_READ_RECEIPT: &str = "dm-read-receipt";
+    pub const NOTIFICATION_VOLUME: &str = "notification-volume";
+    pub const FAKE_DETECTOR: &str = "fake-detector";
+    pub const ANTI_MOVE: &str = "anti-move";
+    pub const WHOS_WATCHING: &str = "whos-watching";
+    pub const VOICE_BUTTONS: &str = "voice-buttons";
+    pub const SOLO_AUDIO: &str = "solo-audio";
+    pub const RANDOM_VOICE: &str = "random-voice";
+    pub const BIG_FILE_UPLOAD: &str = "big-file-upload";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -345,6 +362,18 @@ pub static PLUGINS: &[Plugin] = &[
     port_users::RELATIONSHIP_NOTIFIER,
     port_users::FOLLOW_USER,
     port_users::BULK_FRIEND_REMOVE,
+    // port-calls2
+    port_calls2::CANCEL_FRIEND_REQUEST,
+    port_calls2::VOICE_DOWNLOAD,
+    port_calls2::DM_READ_RECEIPT,
+    port_calls2::NOTIFICATION_VOLUME,
+    port_calls2::FAKE_DETECTOR,
+    port_calls2::ANTI_MOVE,
+    port_calls2::WHOS_WATCHING,
+    port_calls2::VOICE_BUTTONS,
+    port_calls2::SOLO_AUDIO,
+    port_calls2::RANDOM_VOICE,
+    port_calls2::BIG_FILE_UPLOAD,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what
@@ -415,6 +444,9 @@ pub enum Event {
     /// Disguise: the clipboard's text, read for this person's "Name from
     /// clipboard".
     DisguiseName(String, Option<String>),
+    // port-calls2
+    /// The calls plugins' own messages (`port_calls2.rs`).
+    Calls2(port_calls2::Calls2),
 }
 
 /// Carries out a plugin's message.
@@ -450,6 +482,7 @@ pub fn update(app: &mut crate::app::App, event: Event) -> iced::Task<crate::app:
         Event::DisguiseName(person, text) => {
             disguise::from_clipboard(app, &person, text.as_deref());
         }
+        Event::Calls2(calls2) => return port_calls2::update(app, calls2),
     }
     iced::Task::none()
 }
