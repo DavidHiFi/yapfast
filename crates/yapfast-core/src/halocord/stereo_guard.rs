@@ -224,9 +224,9 @@ impl Levels {
             };
         }
         let (mut left, mut right, mut mid, mut side) = (0f32, 0f32, 0f32, 0f32);
-        for pair in samples.chunks_exact(2) {
-            let l = f32::from(pair[0]) / 32768.0;
-            let r = f32::from(pair[1]) / 32768.0;
+        for [l, r] in samples.as_chunks::<2>().0 {
+            let l = f32::from(*l) / 32768.0;
+            let r = f32::from(*r) / 32768.0;
             left += l * l;
             right += r * r;
             mid += ((l + r) / 2.0).powi(2);

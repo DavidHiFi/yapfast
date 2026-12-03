@@ -261,7 +261,7 @@ fn apply_stereo_guard(kept: &Kept, plugin: &Plugin) {
 }
 
 /// Hands each guard this account's friends to spare, while it's asked to.
-pub fn spare_friends(app: &mut App) {
+pub fn spare_friends(app: &App) {
     let mic = mic_guard::on() && MIC_SPARES_FRIENDS.load(Ordering::Relaxed);
     let stereo = stereo_guard::on() && STEREO_SPARES_FRIENDS.load(Ordering::Relaxed);
     if !mic && !stereo {
