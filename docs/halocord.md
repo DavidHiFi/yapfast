@@ -463,7 +463,10 @@ Window (`yapfast-iced`):
 - `status.rs`: the popover's bottom uses `account::full_height`.
   Before User Settings, `halocord::popover_rows`' rows (Better user tools), each sending its
   `Press` as the top bar's buttons do.
-- `sync.rs`: `sync` starts with `halocord::stop_mic_test_in_call` (Better user tools) and
+- `sync.rs`: `sync` starts with `halocord::stop_mic_test_in_call` and `halocord::recall_radar`
+  (Better user tools: Off the radar keeps what it put aside, the status and whether the game
+  showed, in the data folder's `halocord-off-the-radar.json`, so a restart while off the radar
+  still puts it back; the file goes once it's back) and
   `halocord::follow_majority` (Follow majority: who has been in your voice channel with
   you, kept in `Kept::voice_company`, not kept on disk; once another voice channel of the
   server holds more than half of them, two at least, it joins that one). It goes on with

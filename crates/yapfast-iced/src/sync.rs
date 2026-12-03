@@ -243,6 +243,8 @@ impl App {
     pub fn sync(&mut self) -> Task<Message> {
         // HaloCord's Better user tools (docs/halocord.md): no mic test in a call.
         crate::halocord::stop_mic_test_in_call(self);
+        // ...and Off the radar picks up what the last run put aside.
+        crate::halocord::recall_radar(self);
         // Discord's Mentions inbox fills the inbox's tab as it first shows
         // (`window_bar.rs`), again after Discord went away and came back,
         // and while only one server's list, once another room opened, as

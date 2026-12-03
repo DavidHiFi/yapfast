@@ -359,3 +359,59 @@ fn auto_camera_off_counts_staff_who_join_while_filming() {
     change(&mut app, |state| state.voice.room = None);
     assert_eq!(look(&app, &mut watch), None);
 }
+
+/// Better user tools' Off the radar keeps what it put aside in the data
+/// folder: a later run that starts while off the radar still shows "Back on
+/// the radar" and puts it back, and then the file goes.
+#[test]
+fn off_the_radar_is_kept_across_a_restart() {
+    use crate::halocord::{Press, RADAR_FILE, id, off_the_radar};
+    let press = |app: &mut crate::app::App| {
+        let _ = app.update(crate::app::Message::Bar(crate::window_bar::Event::Halo(
+            Press::OffTheRadar,
+        )));
+    };
+    let turn_on = |app: &mut crate::app::App| {
+        let plugin = place(id::USER_TOOLS).expect("the plugin");
+        changed(
+            &mut app.layout,
+            &mut app.client,
+            Change::Switch { plugin, on: true },
+        );
+    };
+    let (mut first, _first_folder) = preview();
+    let (mut later, _later_folder) = preview();
+    let _alone = plugin_alone();
+    for app in [&mut first, &mut later] {
+        change(app, |state| {
+            state.discord_user = Some("1".into());
+            state.discord_presence = Some("dnd".into());
+            state.discord_show_game = true;
+        });
+        turn_on(app);
+    }
+    let _ = first.sync();
+    press(&mut first);
+    assert!(off_the_radar());
+    let file = first.client.root().join(RADAR_FILE);
+    let kept: (Option<String>, bool) =
+        serde_json::from_slice(&std::fs::read(&file).expect("kept")).expect("readable");
+    assert_eq!(kept, (Some("dnd".into()), true));
+
+    // A restart: the later run's folder gets the file and reads it in.
+    let moved = later.client.root().join(RADAR_FILE);
+    std::fs::copy(&file, &moved).expect("copied");
+    let _ = later.sync();
+    assert!(off_the_radar(), "still off the radar after the restart");
+    press(&mut later);
+    assert!(!off_the_radar(), "back as it was");
+    assert!(!moved.exists(), "nothing left put aside");
+    let plugin = place(id::USER_TOOLS).expect("the plugin");
+    for app in [&mut first, &mut later] {
+        changed(
+            &mut app.layout,
+            &mut app.client,
+            Change::Switch { plugin, on: false },
+        );
+    }
+}
