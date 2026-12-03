@@ -1025,9 +1025,27 @@ impl App {
         for (message, look) in main.chain(aside) {
             if let Some(reply) = &message.reply {
                 want(reply.avatar.as_deref());
+                want(
+                    cosmetics
+                        .tag(reply.tag.as_ref())
+                        .and_then(|tag| tag.badge.as_deref()),
+                );
                 for emoji in &reply.emoji {
                     want(Some(&emoji.picture));
                 }
+            }
+            // A thread card's newest message: its author's avatar and tag.
+            if let Some(recent) = message
+                .thread
+                .as_ref()
+                .and_then(|thread| thread.recent.as_ref())
+            {
+                want(Some(&recent.author.avatar));
+                want(
+                    cosmetics
+                        .tag(recent.tag.as_ref())
+                        .and_then(|tag| tag.badge.as_deref()),
+                );
             }
             if let Some(used) = &message.used {
                 want(used.avatar.as_deref());

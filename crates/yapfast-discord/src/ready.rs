@@ -1908,10 +1908,13 @@ fn offered_tag(guild: &Value) -> Option<crate::message::Tag> {
         .as_str()
         .map(str::trim)
         .filter(|tag| !tag.is_empty())?;
+    // A server's profile names its badge's picture `badge_hash`; its
+    // `badge` is the number of the badge's shape.
     Some(crate::message::Tag {
         text: text.into(),
-        badge: profile["badge"]
+        badge: profile["badge_hash"]
             .as_str()
+            .or_else(|| profile["badge"].as_str())
             .filter(|badge| !badge.is_empty())
             .map(|badge| guild_tag_badge(id, badge).into()),
         guild: Some(guild_id),
@@ -2081,6 +2084,22 @@ mod tests {
                 .ends_with("/clan-badges/9/abc.png?size=32")
         );
         assert_eq!(offered_tag(&json!({"id": "9", "profile": null})), None);
+    }
+
+    #[test]
+    fn a_servers_tag_badge_comes_from_its_badge_hash() {
+        let guild = json!({
+            "id": "9",
+            "properties": {"profile": {"tag": "PEEP", "badge": 3, "badge_hash": "def"}},
+        });
+        let tag = offered_tag(&guild).unwrap();
+        assert!(
+            tag.badge
+                .unwrap()
+                .ends_with("/clan-badges/9/def.png?size=32")
+        );
+        let plain = json!({"id": "9", "profile": {"tag": "PEEP", "badge": 3}});
+        assert_eq!(offered_tag(&plain).unwrap().badge, None);
     }
 
     #[test]

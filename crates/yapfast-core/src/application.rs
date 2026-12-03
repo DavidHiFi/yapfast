@@ -3258,6 +3258,14 @@ fn pictures_on_screen<'a>(
                         .used
                         .as_ref()
                         .and_then(|used| used.avatar.as_deref());
+                    let reply_tag = message
+                        .reply
+                        .as_ref()
+                        .and_then(|reply| tag_badge(cosmetics, &reply.tag));
+                    let recent = message
+                        .thread
+                        .as_ref()
+                        .and_then(|thread| thread.recent.as_ref());
                     message
                         .avatar
                         .as_deref()
@@ -3266,6 +3274,13 @@ fn pictures_on_screen<'a>(
                         .chain(reply)
                         .chain(used)
                         .chain(tag_badge(cosmetics, &message.tag))
+                        .chain(reply_tag)
+                        .chain(
+                            recent
+                                .map(|recent| recent.author.avatar.as_str())
+                                .filter(|avatar| !avatar.is_empty()),
+                        )
+                        .chain(recent.and_then(|recent| tag_badge(cosmetics, &recent.tag)))
                 })
                 .chain(
                     timeline.iter().flat_map(|message| {
