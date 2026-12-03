@@ -124,8 +124,16 @@ impl Listener for Hearing {
         let Some(output) = output.as_ref() else {
             return;
         };
-        let volume =
-            |user: u64| crate::volume::heard(crate::volume::Kind::Voice, &user.to_string());
+        let own = |user: u64| crate::volume::heard(crate::volume::Kind::Voice, &user.to_string());
+        // HaloCord's Mic spam guard turns the loud down on top of that, and
+        // its Stereo guard holds whoever sends stereo or panned sound.
+        crate::halocord::mic_guard::tick(voices, own);
+        crate::halocord::stereo_guard::tick(voices);
+        let volume = |user: u64| {
+            own(user)
+                * crate::halocord::mic_guard::multiplier(user)
+                * crate::halocord::stereo_guard::multiplier(user)
+        };
         let mut frame = spare_frame();
         let mut sounds = self.sounds.lock().unwrap();
         mix(

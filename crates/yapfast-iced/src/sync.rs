@@ -268,6 +268,10 @@ impl App {
         crate::halocord::follow_user(self);
         // HaloCord's Rejoin calls (docs/halocord.md).
         crate::halocord::rejoin_call(self);
+        // HaloCord's Mic spam guard and Stereo guard spare friends.
+        crate::halocord::spare_friends(self);
+        // HaloCord's Auto camera off (docs/halocord.md).
+        crate::halocord::auto_cam_off(self);
         let state = self.client.state();
         // HaloCord's Show badges in chat (docs/halocord.md): the open
         // profiles' badges.
