@@ -167,10 +167,17 @@ impl<'a> super::View<'a> {
             .spacing(8)
             .align_y(Alignment::Center);
         if !person.elsewhere {
-            if person.video {
-                face = face.push(self.cx.look.glyph(Icon::Video, 16, theme.muted));
+            // HaloCord's fakes on this account's own row, green as its fake
+            // mute and deafen are, from the moment they're turned on.
+            let fake_local = live.is_some_and(|live| live.local);
+            let fake_camera = fake_local
+                && yapfast_core::halocord::fake_camera()
+                && live.is_some_and(|live| live.video.is_none());
+            if person.video || fake_camera {
+                let ink = if fake_camera { theme.live } else { theme.muted };
+                face = face.push(self.cx.look.glyph(Icon::Video, 16, ink));
             }
-            if person.streaming {
+            if person.streaming || (fake_local && yapfast_core::halocord::fake_stream()) {
                 let activity_themed = self
                     .cx
                     .themes
@@ -189,7 +196,6 @@ impl<'a> super::View<'a> {
                     controls::live_pill_in(theme, activity_themed, watch),
                 ));
             }
-            let fake_local = live.is_some_and(|live| live.local);
             let fake_mute = fake_local && yapfast_core::halocord::fake_mute();
             let fake_deafen = fake_local && yapfast_core::halocord::fake_deafen();
             if person.speaking_blocked {

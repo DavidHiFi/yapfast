@@ -127,6 +127,21 @@ async fn started(starting: &mut Starting) -> Result<StreamServer> {
     }
 }
 
+/// Tells Discord this account's voice state in the call: its mute and
+/// deafen, HaloCord's fakes over them, and whether its camera is on, a fake
+/// camera's too.
+fn send_self(discord: &Discord, guild: &str, channel: &str, state: &State) {
+    let (shown_muted, shown_deafened) = crate::halocord::voice_state(state.muted, state.deafened);
+    discord.set_self(
+        guild,
+        channel,
+        shown_muted,
+        shown_deafened,
+        state.camera_phase == CameraPhase::On || crate::halocord::fake_camera(),
+        crate::halocord::fake_stream(),
+    );
+}
+
 /// How long the join sound may wait for the sounds to come.
 const JOIN_SOUND_WAIT: Duration = Duration::from_secs(10);
 
@@ -413,6 +428,10 @@ pub(crate) async fn call(
     let mut share: Option<Share> = None;
     let mut starting: Starting = None;
     let mut watch: Option<Watch> = None;
+    // HaloCord's Fake camera and Fake stream, and which voice connection
+    // the call is on, one more after each reconnect.
+    let mut fakes = fakes::FakeMedia::default();
+    let mut server_moves = 0u32;
     // Ringing the others while they haven't come, with the ringback heard meanwhile.
     let mut ringing: Ringing = None;
     let mut ringback: Option<Ringer> = None;
@@ -586,17 +605,22 @@ pub(crate) async fn call(
                     .then(|| Ringer::start(Tone::Outgoing, state.speaker.as_deref()))
                     .and_then(|started| started.inspect_err(|error| tracing::warn!(%error, "could not play the ringback")).ok());
             }
+            // The fakes as they're wanted now: on joining, after a toggle,
+            // a move or a reconnect, and when the real camera or share
+            // takes over or hands back.
+            let steps = fakes.plan.plan(fakes::Now {
+                camera: crate::halocord::fake_camera(),
+                stream: crate::halocord::fake_stream(),
+                voice: crate::halocord::fake_mute() || crate::halocord::fake_deafen(),
+                filming: filming.is_some(),
+                sharing: share.is_some(),
+                key: &stream::key(guild, &channel, &me),
+                link: server_moves,
+            });
+            fakes.take(steps, discord, guild, &channel, state, &mut call);
             tokio::select! {
                 _ = crate::halocord::fake_changed() => {
-                    let (shown_muted, shown_deafened) = crate::halocord::voice_state(state.muted, state.deafened);
-                    discord.set_self(
-                        guild,
-                        &channel,
-                        shown_muted,
-                        shown_deafened,
-                        state.camera_phase == CameraPhase::On || crate::halocord::fake_camera(),
-                        crate::halocord::fake_stream(),
-                    );
+                    send_self(discord, guild, &channel, state);
                     snapshots.send_replace(state.clone());
                 }
                 command = commands.recv() => {
@@ -780,15 +804,7 @@ pub(crate) async fn call(
                         }
                         Some(Command::LeaveStale) => {}
                     }
-                    let (shown_muted, shown_deafened) = crate::halocord::voice_state(state.muted, state.deafened);
-                    discord.set_self(
-                        guild,
-                        &channel,
-                        shown_muted,
-                        shown_deafened,
-                        state.camera_phase == CameraPhase::On || crate::halocord::fake_camera(),
-                        crate::halocord::fake_stream(),
-                    );
+                    send_self(discord, guild, &channel, state);
                     snapshots.send_replace(state.clone());
                 }
                 result = camera::opened(&mut opening) => {
@@ -807,15 +823,7 @@ pub(crate) async fn call(
                             state.error = Some(error.to_string());
                         }
                     }
-                    let (shown_muted, shown_deafened) = crate::halocord::voice_state(state.muted, state.deafened);
-                    discord.set_self(
-                        guild,
-                        &channel,
-                        shown_muted,
-                        shown_deafened,
-                        state.camera_phase == CameraPhase::On || crate::halocord::fake_camera(),
-                        crate::halocord::fake_stream(),
-                    );
+                    send_self(discord, guild, &channel, state);
                     snapshots.send_replace(state.clone());
                 }
                 report = next_report(&mut share) => {
@@ -901,6 +909,15 @@ pub(crate) async fn call(
                         }
                     }
                     snapshots.send_replace(state.clone());
+                }
+                // Discord started the fake stream, which needs nothing sent,
+                // or refused it.
+                result = started(&mut fakes.starting) => {
+                    fakes.starting = None;
+                    if let Err(error) = result {
+                        tracing::warn!(error = format!("{error:#}"), kind = kind(guild), "Discord didn't start the fake stream");
+                        fakes.plan.failed();
+                    }
                 }
                 result = rung(&mut ringing) => {
                     ringing = None;
@@ -1025,6 +1042,10 @@ pub(crate) async fn call(
                         }
                     }
                     Live::StreamEnded { stream_key, reason } => {
+                        if fakes.plan.ended(&stream_key, reason.as_deref()) {
+                            tracing::info!(?reason, "Discord ended the fake stream");
+                            fakes.starting = None;
+                        }
                         // The streamer stopped, or Discord ended watching.
                         if watch.as_ref().is_some_and(|watch| watch.key == stream_key)
                             && let Some(stopped) = watch.take()
@@ -1058,6 +1079,7 @@ pub(crate) async fn call(
                                 Ok(Ok(())) => {
                                     server = next;
                                     dropped = false;
+                                    server_moves += 1;
                                     linked_channel.clone_from(&channel);
                                     gateway_seen.clear();
                                 }
@@ -1124,6 +1146,8 @@ pub(crate) async fn call(
         Ok(())
     }
     .await;
+    let steps = fakes.plan.leave();
+    fakes.take(steps, discord, guild, &channel, state, &mut call);
     if let Some(stopped) = share.take() {
         stopped.stop(discord, state);
     }
@@ -1395,6 +1419,8 @@ fn alone(snapshot: &yapfast_discord::service::Snapshot, channel: &str, me: &str)
         .flatten()
         .all(|member| member.user_id == me)
 }
+
+mod fakes;
 
 #[cfg(test)]
 mod tests;

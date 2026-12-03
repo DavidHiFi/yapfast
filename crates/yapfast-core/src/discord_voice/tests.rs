@@ -467,3 +467,146 @@ async fn switching_calls_joins_each_next_one() {
     join_then_leave(&discord, GUILD, LOUNGE, "the Lounge after a resume").await;
     join_then_leave(&discord, PRIVATE, DM_BOB, "Bob's DM call after a resume").await;
 }
+
+/// What everyone in `channel` sees of this account's camera and Go Live:
+/// (camera, live), or nothing while it isn't there.
+fn others_see(snapshot: &Snapshot, channel: &str) -> Option<(bool, bool)> {
+    let me = snapshot.user_id.as_deref()?;
+    snapshot
+        .voice
+        .get(channel)?
+        .iter()
+        .find(|person| person.user_id == me && !person.elsewhere)
+        .map(|person| (person.video, person.streaming))
+}
+
+/// Waits until everyone in `channel` sees this account's camera and Go
+/// Live as `shown`.
+async fn until_others_see(discord: &Discord, channel: &str, shown: (bool, bool), what: &str) {
+    let mut snapshots = discord.snapshots();
+    let reached = tokio::time::timeout(
+        Duration::from_secs(10),
+        snapshots.wait_for(|snapshot| others_see(snapshot, channel) == Some(shown)),
+    )
+    .await
+    .is_ok();
+    let now = others_see(&snapshots.borrow(), channel);
+    assert!(
+        reached,
+        "{what}: others should see (camera, live) as {shown:?}; they see {now:?}"
+    );
+}
+
+/// Cameras the fake Discord heard calls announce with voice opcode 12, and
+/// how many times calls said theirs ended.
+async fn call_cameras() -> (usize, u64) {
+    let answer = control("/_control/call-video").await;
+    let body = answer.split("\r\n\r\n").nth(1).unwrap_or_default();
+    let video = serde_json::from_str::<serde_json::Value>(body).unwrap();
+    let cameras = video["cameras"].as_array().cloned().unwrap_or_default();
+    let stops = cameras
+        .iter()
+        .map(|camera| camera["stops"].as_u64().unwrap_or(0))
+        .sum();
+    (cameras.len(), stops)
+}
+
+/// Waits until the fake Discord's cameras pass `seen`.
+async fn until_cameras(seen: impl Fn((usize, u64)) -> bool, what: &str) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    let mut now = call_cameras().await;
+    while !seen(now) && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        now = call_cameras().await;
+    }
+    assert!(seen(now), "{what}: announced cameras and ends {now:?}");
+}
+
+/// Turns HaloCord's fakes off when the test that set them ends.
+struct FakesOff;
+
+impl Drop for FakesOff {
+    fn drop(&mut self) {
+        crate::halocord::set_fake_media(false, false);
+    }
+}
+
+/// HaloCord's Fake camera and Fake stream show to everyone in the call:
+/// the voice state Discord sends them says the camera is on and the account
+/// is live, from a join with both already on, as each is turned off and on
+/// again, and after a move to another channel on another voice server. The
+/// fake camera is announced on the voice connection, and its end too.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs testing/fake_discord.ts and YAPFAST_DISCORD_TEST_SERVER"]
+#[allow(clippy::await_holding_lock)]
+async fn the_fake_camera_and_stream_show_to_everyone() {
+    assert!(
+        yapfast_discord::client::test_server().is_some(),
+        "set YAPFAST_DISCORD_TEST_SERVER to the fake Discord"
+    );
+    let _alone = CALLS.lock().await;
+    let _fakes = crate::halocord::FAKE_VOICE_TESTS
+        .lock()
+        .unwrap_or_else(|held| held.into_inner());
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let discord = Discord::start(yapfast_discord::token::load().unwrap()).unwrap();
+    let mut online = discord.snapshots();
+    tokio::time::timeout(
+        Duration::from_secs(10),
+        online.wait_for(|snapshot| snapshot.status == Status::Online),
+    )
+    .await
+    .expect("the fake Discord answers")
+    .unwrap();
+    const GUILD: &str = "1400000000000000100";
+    const LOUNGE: &str = "1400000000000000103";
+    const ALICES_ROOM: &str = "1400000000000000105";
+    let (cameras, stops) = call_cameras().await;
+    let _off = FakesOff;
+    crate::halocord::set_fake_media(true, true);
+    let (commands, mut received) = mpsc::unbounded_channel();
+    let (snapshots, mut states) = watch::channel(State::default());
+    let mut state = State::default();
+    let call = call(
+        &discord,
+        GUILD,
+        LOUNGE,
+        &mut state,
+        &mut received,
+        &snapshots,
+        None,
+    );
+    let steps = async {
+        tokio::time::timeout(
+            Duration::from_secs(20),
+            states.wait_for(|state| state.phase == Phase::Connected),
+        )
+        .await
+        .expect("the call connects")
+        .unwrap();
+        until_others_see(&discord, LOUNGE, (true, true), "joined with both on").await;
+        until_cameras(|(now, _)| now > cameras, "the fake camera announced").await;
+        crate::halocord::set_fake_media(false, true);
+        until_others_see(&discord, LOUNGE, (false, true), "Fake camera off").await;
+        until_cameras(|(_, now)| now > stops, "the fake camera's end announced").await;
+        crate::halocord::set_fake_media(false, false);
+        until_others_see(&discord, LOUNGE, (false, false), "Fake stream off").await;
+        crate::halocord::set_fake_media(true, true);
+        until_others_see(&discord, LOUNGE, (true, true), "both on again").await;
+        // Moved to another channel on another voice server, as a member who
+        // drags this account there does: the fakes follow.
+        assert!(
+            control(&format!("/_control/voice-move?channel={ALICES_ROOM}"))
+                .await
+                .contains("moved")
+        );
+        until_others_see(&discord, ALICES_ROOM, (true, true), "moved to Alice's room").await;
+        commands.send(Command::Leave).unwrap();
+    };
+    tokio::pin!(call);
+    tokio::select! {
+        ended = &mut call => panic!("the call ended: {ended:?}"),
+        () = steps => {}
+    }
+    call.await.unwrap();
+}
