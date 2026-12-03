@@ -147,6 +147,7 @@ pub fn command(
         | Command::Reactors { room, .. }
         | Command::Vote { room, .. }
         | Command::EndPoll { room, .. }
+        | Command::SuppressEmbeds { room, .. }
         | Command::Voters { room, .. }
         | Command::RemoveReactor { room, .. }
         | Command::Delete { room, .. }
@@ -318,6 +319,7 @@ pub fn command(
         } => channel.reactors(discord, events, item, key, after, limit),
         Command::Vote { item, answers, .. } => channel.vote(discord, done, &item, answers),
         Command::EndPoll { item, .. } => channel.end_poll(discord, done, &item),
+        Command::SuppressEmbeds { item, .. } => channel.suppress_embeds(discord, done, &item),
         Command::Voters {
             item,
             answer,

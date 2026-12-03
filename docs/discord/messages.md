@@ -281,6 +281,12 @@ Yapfast is back, rather than showing an error.
   frame from the media proxy as its poster. Pictures come through Discord's
   media proxy (`images-ext-*.discordapp.net`), so Yapfast never contacts the
   linked site, and embeds of a message marked to hide them don't show.
+- Remove Embeds, just above Delete in a message's menu as in Discord's,
+  hides a message's embeds for everyone: its author can, and so can anyone
+  who may manage messages. It sets the message's SUPPRESS_EMBEDS flag
+  (`PATCH /channels/{channel}/messages/{message}` with `flags`), and the
+  MESSAGE_UPDATE that follows brings the message back without them. It shows
+  only while the message has embeds.
 - Discord's own links to a server, channel, message or person open that
   place in Yapfast, DM links included; an invite opens Join a Server first,
   an event link shows the scheduled event with its Interested button

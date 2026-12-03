@@ -180,6 +180,8 @@ pub enum MenuAct {
     /// Pin, or unpin.
     Pin,
     MarkUnread,
+    /// Hide the message's embeds, as Discord's Remove Embeds.
+    RemoveEmbeds,
     CopyLink,
     CopyId,
     Delete,
@@ -510,6 +512,10 @@ pub fn open_menu(app: &mut App, index: usize, at: Point) -> Task<Message> {
         rows.push(row(MenuAct::CopyLink, "Copy Message Link", Icon::Chain));
     }
     rows.extend(crate::halocord::message_rows(app, &message));
+    // Just above Delete, as in Discord's menu.
+    if message.can_suppress_embeds() && sent {
+        rows.push(row(MenuAct::RemoveEmbeds, "Remove Embeds", Icon::EyeOff));
+    }
     if message.can_delete && writes {
         rows.push(MenuRow {
             danger: true,
@@ -972,6 +978,10 @@ pub fn act(
         }
         MenuAct::MarkUnread => {
             app.client.dispatch(Action::MarkUnread(item));
+            Task::batch([app.sync(), focus])
+        }
+        MenuAct::RemoveEmbeds => {
+            app.client.dispatch(Action::SuppressEmbeds(item));
             Task::batch([app.sync(), focus])
         }
         MenuAct::CopyLink | MenuAct::CopyId => {

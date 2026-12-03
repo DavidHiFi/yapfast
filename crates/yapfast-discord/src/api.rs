@@ -79,6 +79,8 @@ impl NewPoll {
 
 /// The message flag of `@silent`: no push or desktop notifications.
 const SUPPRESS_NOTIFICATIONS: u64 = 1 << 12;
+/// A message's flag that hides its links' embeds.
+const SUPPRESS_EMBEDS: u64 = 1 << 2;
 /// The type of a message reference that forwards the message, rather than
 /// replying to it.
 const FORWARD: u64 = 1;
@@ -1111,6 +1113,17 @@ impl Api {
         let path = format!("/channels/{channel}/messages/pins/{message}");
         let method = if pinned { Method::PUT } else { Method::DELETE };
         self.empty(self.request(method, &path)).await
+    }
+
+    /// Hides a message's links' embeds, as Discord's Remove Embeds does: its
+    /// `flags` again with SUPPRESS_EMBEDS set, which only its author or one
+    /// who may manage messages can. A MESSAGE_UPDATE brings it back without
+    /// them.
+    pub async fn suppress_embeds(&self, channel: &str, message: &str, flags: u64) -> Result<()> {
+        let path = format!("/channels/{channel}/messages/{message}");
+        let body = json!({"flags": flags | SUPPRESS_EMBEDS});
+        self.empty(with_json(self.request(Method::PATCH, &path), &body))
+            .await
     }
 
     /// A channel's pinned messages, the latest pinned first: up to [`PAGE`].

@@ -2271,6 +2271,13 @@ impl ChatMessage {
         self.mentions_me || (self.replies_to_me && new)
     }
 
+    /// Whether its menu offers Remove Embeds, as Discord's does: a sent
+    /// Discord message showing embeds that this account may delete, so its
+    /// own or any where it may manage messages.
+    pub fn can_suppress_embeds(&self) -> bool {
+        self.item.starts_with("d:") && !self.embeds.is_empty() && self.can_delete
+    }
+
     /// Custom emoji shown by this message's body, reactions and reply quote.
     pub fn all_emoji(&self) -> impl Iterator<Item = &CustomEmoji> {
         self.emoji
@@ -2413,6 +2420,12 @@ pub enum Command {
     SendPoll {
         room: String,
         poll: NewPoll,
+    },
+    /// Hide a Discord message's embeds, as its Remove Embeds does. The
+    /// message comes again without them.
+    SuppressEmbeds {
+        room: String,
+        item: String,
     },
     /// Close this account's Discord poll now.
     EndPoll {
@@ -4268,6 +4281,7 @@ impl Command {
             | Command::Vote { room, .. }
             | Command::SendPoll { room, .. }
             | Command::EndPoll { room, .. }
+            | Command::SuppressEmbeds { room, .. }
             | Command::Voters { room, .. }
             | Command::RemoveReactor { room, .. }
             | Command::Delete { room, .. }

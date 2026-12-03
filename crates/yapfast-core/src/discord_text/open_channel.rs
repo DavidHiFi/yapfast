@@ -1191,6 +1191,24 @@ impl OpenChannel {
         });
     }
 
+    /// Hides the embeds of the loaded message `item`.
+    pub fn suppress_embeds(&self, discord: &Discord, done: &UnboundedSender<Done>, item: &str) {
+        let Some(message) = sent_id(item).and_then(|id| self.message(id.parse().ok()?)) else {
+            return;
+        };
+        let (discord, done) = (discord.clone(), done.clone());
+        let (room, channel) = (self.room.clone(), self.channel.clone());
+        let (id, flags) = (message.id.clone(), message.flags);
+        tokio::spawn(async move {
+            if let Err(error) = discord.suppress_embeds(&channel, &id, flags).await {
+                let _ = done.send(Done::Failed {
+                    room,
+                    message: format!("Couldn't remove the embeds: {error}"),
+                });
+            }
+        });
+    }
+
     /// Who voted for `answer` of `item`'s poll: a page of them, as
     /// [`Event::Reactors`] with the answer's id as its key.
     pub fn voters(

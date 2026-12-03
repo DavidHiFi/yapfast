@@ -306,6 +306,50 @@ fn pinning_a_message_takes_leave_and_unpins_a_pinned_one() {
 }
 
 #[test]
+fn remove_embeds_goes_only_for_a_discord_message_with_embeds_this_account_may_delete() {
+    let mut app = connected();
+    let embedded = |item: &str, can_delete: bool| {
+        let mut message = message(item, false);
+        message.embeds = vec![link_embed()];
+        message.can_delete = can_delete;
+        message
+    };
+    let plain = {
+        let mut message = message("d:4", false);
+        message.can_delete = true;
+        message
+    };
+    app.apply(Event::Timeline {
+        room: "dm".into(),
+        messages: timeline(vec![
+            embedded("d:1", true),
+            embedded("d:2", false),
+            embedded("e:$matrix", true),
+            plain,
+        ]),
+    });
+    assert!(matches!(
+        app.dispatch(Action::SuppressEmbeds("d:1".into())).as_slice(),
+        [Effect::Backend(Command::SuppressEmbeds { room, item })]
+            if room == "dm" && item == "d:1"
+    ));
+    for refused in ["d:2", "e:$matrix", "d:4", "d:9"] {
+        assert!(
+            app.dispatch(Action::SuppressEmbeds(refused.into()))
+                .is_empty(),
+            "{refused}"
+        );
+    }
+}
+
+fn link_embed() -> crate::chat::Embed {
+    crate::chat::Embed {
+        title: "A link".into(),
+        ..Default::default()
+    }
+}
+
+#[test]
 fn only_an_answer_only_this_account_sees_is_dismissed() {
     let mut app = connected();
     let mut ephemeral = message("d:5", false);

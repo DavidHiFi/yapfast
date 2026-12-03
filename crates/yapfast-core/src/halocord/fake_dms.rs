@@ -377,6 +377,7 @@ fn items(command: &Command) -> Vec<&str> {
         | Command::Reactors { item, .. }
         | Command::Vote { item, .. }
         | Command::EndPoll { item, .. }
+        | Command::SuppressEmbeds { item, .. }
         | Command::Voters { item, .. }
         | Command::RemoveReactor { item, .. }
         | Command::Delete { item, .. }

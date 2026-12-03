@@ -166,6 +166,25 @@ impl Application {
         ))]
     }
 
+    pub(super) fn suppress_embeds(&mut self, item: String) -> Vec<Effect> {
+        let Some(room) = self.state.room_of(&item).cloned() else {
+            return vec![];
+        };
+        if !self
+            .state
+            .message(&item)
+            .is_some_and(|message| message.can_suppress_embeds())
+        {
+            return vec![];
+        }
+        if self.state.preview {
+            self.update_sample(&room, &item, |message| message.embeds.clear());
+            vec![]
+        } else {
+            vec![Effect::Backend(Command::SuppressEmbeds { room, item })]
+        }
+    }
+
     pub(super) fn pin_message(&mut self, item: String) -> Vec<Effect> {
         let Some(room) = self.state.room_of(&item).cloned() else {
             return vec![];

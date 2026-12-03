@@ -607,6 +607,8 @@ impl Matrix {
             | Command::SendPoll { .. }
             | Command::EndPoll { .. }
             | Command::Voters { .. } => {}
+            // Matrix's messages have no embeds to hide.
+            Command::SuppressEmbeds { .. } => {}
             // Yapfast pins only Discord's messages.
             Command::Pin { .. } => {}
             // Matrix's attachments have no address, which copying asks for.

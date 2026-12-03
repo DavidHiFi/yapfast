@@ -1929,6 +1929,11 @@ impl Discord {
         self.api.pin(channel, id, pinned).await
     }
 
+    /// Hides a message's embeds; its MESSAGE_UPDATE comes without them.
+    pub async fn suppress_embeds(&self, channel: &str, id: &str, flags: u64) -> Result<()> {
+        self.api.suppress_embeds(channel, id, flags).await
+    }
+
     /// A user's profile, in a server or with [`PRIVATE`] outside any. One
     /// fetched in the last few minutes is given again. Otherwise `kept` gets
     /// the one fetched last, if there's one, even before Yapfast started,
