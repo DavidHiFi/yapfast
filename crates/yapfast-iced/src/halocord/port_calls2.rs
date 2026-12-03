@@ -21,7 +21,10 @@
 //! - Big file upload: a file over the room's limit goes to a file host and
 //!   its link lands in the message box.
 
-use std::{path::PathBuf, sync::Mutex};
+use std::{
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 
 use iced::{Element, Task, widget::tooltip};
 use yapfast_core::{
@@ -61,7 +64,7 @@ pub(super) const VOICE_DOWNLOAD: Plugin = Plugin {
 pub(super) const DM_READ_RECEIPT: Plugin = Plugin {
     id: id::DM_READ_RECEIPT,
     name: "DM read receipt",
-    about: "Under your messages in a direct chat, a small Seen note shows once the person you're talking with has written after them — with \"typing...\" while they do. Discord never says when a DM was read, so this reads between the lines.",
+    about: "Under your messages in a direct chat, a small Seen note shows once the person you're talking with has written after them — with \"typing...\" while they do. Discord never says when a DM was read, so this works it out from what they do.",
     on_at_first: false,
     settings: &[],
     apply: |_, _| {},
@@ -606,7 +609,7 @@ fn solo_pick(app: &mut App, person: &str) {
         .client
         .state()
         .person(person)
-        .map(|member| member.name.clone())
+        .map(|member| member.name)
         .unwrap_or_else(|| person.to_owned());
     app.client
         .dispatch(Action::ShowNotice(format!("Soloing {name}")));
@@ -616,7 +619,7 @@ fn solo_pick(app: &mut App, person: &str) {
 /// keeps everyone else in the call at the background volume — new joiners
 /// too. People you muted yourself are left as they are, and anyone who
 /// leaves gets their volume back.
-pub fn solo_audio(app: &mut App) {
+pub fn solo_audio(app: &App) {
     let kept = &app.layout.halocord;
     if !kept.is(id::SOLO_AUDIO) {
         if SOLOED.lock().is_ok_and(|changed| !changed.is_empty()) {
@@ -738,10 +741,10 @@ pub fn random_voice(app: &mut App) -> Task<Message> {
     app.client.dispatch(Action::ConfirmVoiceSwitch);
     let mute = kept.flag(&RANDOM_VOICE, &RANDOM_VOICE.settings[1]);
     let deafen = kept.flag(&RANDOM_VOICE, &RANDOM_VOICE.settings[2]);
-    if mute || deafen {
-        if let Ok(mut want) = WANTED.lock() {
-            *want = Some((mute, deafen));
-        }
+    if (mute || deafen)
+        && let Ok(mut want) = WANTED.lock()
+    {
+        *want = Some((mute, deafen));
     }
     app.sync()
 }
@@ -811,7 +814,7 @@ pub fn stage_over_limit(app: &mut App, paths: Vec<PathBuf>) -> Option<Task<Messa
         .into_iter()
         .map(|path| {
             Task::perform(upload(path.clone(), endpoint, litter), move |answer| {
-                message(Calls2::Uploaded(path.clone(), answer))
+                message(Calls2::Uploaded(path, answer))
             })
         })
         .collect();
@@ -887,7 +890,7 @@ async fn upload(path: PathBuf, endpoint: &str, litter: bool) -> Result<String, S
 
 /// A file went to the file host (Big file upload): its link lands in the
 /// message box, under what was already there.
-fn uploaded(app: &mut App, path: &PathBuf, answer: &Result<String, String>) -> Task<Message> {
+fn uploaded(app: &mut App, path: &Path, answer: &Result<String, String>) -> Task<Message> {
     let name = path
         .file_name()
         .and_then(|name| name.to_str())
