@@ -398,6 +398,14 @@ pub struct Channel {
     /// A stage channel, among the voice channels, where no join sound plays.
     #[serde(default)]
     pub stage: bool,
+    /// How many people a voice channel holds, as its `user_limit` says; 0
+    /// for no limit.
+    #[serde(default)]
+    pub user_limit: u16,
+    /// A voice channel's status, the line its members set under its name;
+    /// none when it has none.
+    #[serde(default)]
+    pub status: Option<Arc<str>>,
     /// A media channel: a forum whose posts lead with pictures and videos.
     #[serde(default)]
     pub media: bool,
@@ -906,8 +914,21 @@ impl Server {
             self.put_thread(channel);
             return;
         }
+        let status = channel
+            .get("status")
+            .is_none()
+            .then(|| {
+                self.voice_channels
+                    .iter()
+                    .find(|known| known.id == id)
+                    .and_then(|known| known.status.clone())
+            })
+            .flatten();
         self.forget(id);
         self.add_channel(channel);
+        if status.is_some() {
+            self.set_voice_status(id, status);
+        }
         self.sort_channels();
     }
 
@@ -1735,6 +1756,33 @@ fn shown_name(channel: &Value, obfuscated: bool) -> String {
     .to_owned()
 }
 
+/// A voice channel's status as Discord writes it: none for `null` or an
+/// empty one.
+pub fn voice_status(status: &Value) -> Option<Arc<str>> {
+    status
+        .as_str()
+        .map(str::trim)
+        .filter(|status| !status.is_empty())
+        .map(Arc::from)
+}
+
+impl Server {
+    /// Sets a voice channel's status; false when it's unknown or already so.
+    pub fn set_voice_status(&mut self, channel: &str, status: Option<Arc<str>>) -> bool {
+        match self
+            .voice_channels
+            .iter_mut()
+            .find(|known| known.id == channel)
+        {
+            Some(known) if known.status != status => {
+                known.status = status;
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
 fn parse_channel(channel: &Value) -> Option<Channel> {
     let obfuscated = obfuscated(channel);
     Some(Channel {
@@ -1764,6 +1812,11 @@ fn parse_channel(channel: &Value) -> Option<Channel> {
             .as_u64()
             .and_then(|seconds| u32::try_from(seconds).ok())
             .unwrap_or_default(),
+        user_limit: channel["user_limit"]
+            .as_u64()
+            .and_then(|people| u16::try_from(people).ok())
+            .unwrap_or_default(),
+        status: voice_status(&channel["status"]),
         ..Default::default()
     })
 }
@@ -2473,6 +2526,9 @@ mod tests {
         let slow =
             parse_channel(&json!({"id": "11", "type": 0, "rate_limit_per_user": 30})).unwrap();
         assert_eq!(slow.slowmode, 30);
+        assert_eq!(slow.user_limit, 0);
+        let small = parse_channel(&json!({"id": "12", "type": 2, "user_limit": 5})).unwrap();
+        assert_eq!(small.user_limit, 5);
         assert!(server.slowed(&slow, "1", &[]));
         assert!(
             !server.slowed(&slow, "1", &["20".into()]),

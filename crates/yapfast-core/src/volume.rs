@@ -83,6 +83,9 @@ static VOLUMES: LazyLock<[RwLock<HashMap<String, f32>>; 2]> = LazyLock::new(Defa
 static MUTED: LazyLock<RwLock<HashSet<String>>> = LazyLock::new(RwLock::default);
 /// Those whose soundboard sounds this account doesn't hear.
 static SOUNDBOARD_MUTED: LazyLock<RwLock<HashSet<String>>> = LazyLock::new(RwLock::default);
+/// Those whose camera this account doesn't watch, as Discord's Disable
+/// Video does.
+static VIDEO_DISABLED: LazyLock<RwLock<HashSet<String>>> = LazyLock::new(RwLock::default);
 static CHANGED: LazyLock<watch::Sender<u64>> = LazyLock::new(|| watch::channel(0).0);
 
 /// The microphone's and the speakers' gains in every call, as f32 bits.
@@ -152,6 +155,22 @@ pub fn mute_soundboard(person: &str, muted: bool) {
 /// Whether `person`'s soundboard sounds are muted for this account.
 pub fn soundboard_muted(person: &str) -> bool {
     SOUNDBOARD_MUTED.read().unwrap().contains(person)
+}
+
+/// Stops receiving and showing `person`'s camera, for this account alone,
+/// or watches it again.
+pub fn disable_video(person: &str, disabled: bool) {
+    let mut set = VIDEO_DISABLED.write().unwrap();
+    if disabled {
+        set.insert(person.to_owned());
+    } else {
+        set.remove(person);
+    }
+}
+
+/// Whether `person`'s camera is disabled for this account.
+pub fn video_disabled(person: &str) -> bool {
+    VIDEO_DISABLED.read().unwrap().contains(person)
 }
 
 /// How loud `person` plays: as chosen, times the speakers' volume, or

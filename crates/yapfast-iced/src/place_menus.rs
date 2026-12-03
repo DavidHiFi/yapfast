@@ -877,8 +877,10 @@ pub fn group_of(choice: MenuChoice) -> u8 {
         | MenuChoice::UnfollowCategory => 3,
         MenuChoice::ServerNickname | MenuChoice::Roles | MenuChoice::MoveTo => 4,
         MenuChoice::Apps => 10,
+        MenuChoice::ShowNonVideo => 12,
         MenuChoice::LocalMute
         | MenuChoice::SoundboardMute
+        | MenuChoice::DisableVideo
         | MenuChoice::SelfMute
         | MenuChoice::SelfDeafen => 8,
         MenuChoice::ServerMute
@@ -945,6 +947,8 @@ pub fn icon(choice: MenuChoice) -> Icon {
         C::TransferOwnership => Icon::Crown,
         C::LocalMute | C::SelfMute | C::ServerMute => Icon::MicOff,
         C::SoundboardMute => Icon::Soundboard,
+        C::DisableVideo => Icon::VideoOff,
+        C::ShowNonVideo => Icon::Video,
         C::SelfDeafen | C::ServerDeafen => Icon::HeadphoneOff,
         C::MoveTo => Icon::Forward,
         C::Disconnect => Icon::PhoneOff,
@@ -996,6 +1000,8 @@ pub fn label(choice: MenuChoice) -> &'static str {
         MenuChoice::TransferOwnership => "Transfer Ownership",
         MenuChoice::LocalMute | MenuChoice::SelfMute => "Mute",
         MenuChoice::SoundboardMute => "Mute Soundboard",
+        MenuChoice::DisableVideo => "Disable Video",
+        MenuChoice::ShowNonVideo => "Show Non-Video Participants",
         MenuChoice::SelfDeafen => "Deafen",
         MenuChoice::MoveTo => "Move to",
         MenuChoice::ServerMute => "Server mute",

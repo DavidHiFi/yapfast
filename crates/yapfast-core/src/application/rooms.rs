@@ -72,6 +72,13 @@ pub enum MenuChoice {
     /// Mute the soundboard sounds someone plays, for this account alone,
     /// as a box to tick.
     SoundboardMute,
+    /// Stop receiving and showing someone's camera, for this account
+    /// alone, as Discord's Disable Video does, as a box to tick.
+    DisableVideo,
+    /// Whether the call's stage shows those with neither a camera nor a
+    /// stream while someone's video shows, as a box to tick at the top of
+    /// a call tile's menu, as Discord's Show Non-Video Participants.
+    ShowNonVideo,
     /// This account's own mute and deafen in the call it's in here.
     SelfMute,
     SelfDeafen,

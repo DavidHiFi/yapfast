@@ -1777,6 +1777,7 @@ impl AppState {
                         || (room.direct && room.capabilities.dm_calls && !room.request))
                     && !room.locked
                     && !room.join_locked
+                    && !room.mark.full_for_me(room.people.len())
                     && if room.network == Network::Discord {
                         self.discord_online && !self.busy
                     } else {
