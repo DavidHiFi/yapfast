@@ -405,8 +405,7 @@ fn folder_settings_renames_and_recolours_a_discord_folder() {
             [Command::Discord(DiscordCommand::EditFolder { folder, name, color })]
                 if folder == "7" && name.as_deref() == Some("Games!") && *color == Some(0x2ecc71)
         ),
-        "{:?}",
-        app.client.sent
+        "Done saves the name and colour"
     );
     app.client.apply(Event::FolderEdited(Ok(())));
     let _ = app.sync();

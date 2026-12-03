@@ -657,14 +657,14 @@ fn remove_embeds_shows_for_a_message_with_embeds_and_hides_them() {
     );
     let _ = crate::menus::open_menu(&mut app, 0, Point::new(400.0, 300.0));
     app.client.sent.clear();
-    let _ = crate::menus::choose(&mut app, index(&app, "Remove Embeds"));
+    let remove = index(&app, "Remove Embeds");
+    let _ = crate::menus::choose(&mut app, remove);
     assert!(
         matches!(
             app.client.sent.as_slice(),
             [Command::SuppressEmbeds { room, item }] if room == GENERAL && item == "d:1"
         ),
-        "{:?}",
-        app.client.sent
+        "Remove Embeds sends the command"
     );
     assert!(app.win.menu.is_none(), "the menu closes");
 }
@@ -1182,6 +1182,7 @@ fn a_folders_menu_changes_its_servers_together_and_lists_them() {
             "Mark folder as read",
             "Mute folder",
             "Notification settings",
+            "Folder settings",
             "Servers"
         ]
     );
@@ -1199,7 +1200,7 @@ fn a_folders_menu_changes_its_servers_together_and_lists_them() {
             ("Suppress all role @mentions".into(), Check::Box(true)),
         ]
     );
-    let servers = &app.win.menu.as_ref().unwrap().rows[3].submenu;
+    let servers = &app.win.menu.as_ref().unwrap().rows[index(&app, "Servers")].submenu;
     assert_eq!(
         (servers[0].label.as_ref(), servers[0].subtitle.as_deref()),
         ("Test", Some("Only @mentions")),
@@ -1237,7 +1238,8 @@ fn a_folders_menu_changes_its_servers_together_and_lists_them() {
     // A right click on a server of its list opens that server's own
     // choices beside it, which change it alone and keep the menu open.
     open(&mut app);
-    let _ = app.update(Message::Menu(crate::menus::Event::Choose(3)));
+    let servers = index(&app, "Servers");
+    let _ = app.update(Message::Menu(crate::menus::Event::Choose(servers)));
     let _ = app.update(Message::Menu(crate::menus::Event::SideOpen(0)));
     let side: Vec<(String, Check)> = app
         .win

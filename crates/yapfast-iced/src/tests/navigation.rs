@@ -195,6 +195,10 @@ fn escape_marks_the_channel_read_and_shift_escape_its_server() {
     use iced::keyboard::{Key, Modifiers, key};
     let (mut app, _folder) = super::server::discord_server(0, |_, _| {});
     app.client
+        .dispatch(yapfast_core::application::Action::Navigate(
+            yapfast_core::application::Navigation::Server("discord:10".into()),
+        ));
+    app.client
         .dispatch(yapfast_core::application::Action::SelectRoom(
             "discord:10:11".into(),
         ));
@@ -210,26 +214,32 @@ fn escape_marks_the_channel_read_and_shift_escape_its_server() {
             })
             .collect::<Vec<String>>()
     };
+    // New messages come while it's open: opening it marked it read.
+    let unread = |app: &mut App| {
+        change(app, |state| {
+            for room in state.rooms.iter_mut().map(Arc::make_mut) {
+                if room.id == "discord:10:11" {
+                    room.unread = 2;
+                    room.mentions = 1;
+                }
+            }
+        });
+    };
+    unread(&mut app);
     assert_eq!(
         marked(&mut app, Modifiers::default()),
         ["discord:10:11"],
         "Escape marks the open channel read"
     );
-    // A mention elsewhere in the server, then Shift+Escape.
-    change(&mut app, |state| {
-        for room in state.rooms.iter_mut().map(Arc::make_mut) {
-            if room.id == "discord:10:11" {
-                room.unread = 2;
-                room.mentions = 1;
-            }
-        }
-    });
+    // Unread again, then Shift+Escape.
+    unread(&mut app);
     assert_eq!(
         marked(&mut app, Modifiers::SHIFT),
         ["discord:10:11"],
         "Shift+Escape marks the server's unread channels read"
     );
     // With a menu open, Escape closes it and marks nothing.
+    unread(&mut app);
     app.win.menu = Some(crate::menus::Menu::new(
         iced::Point::ORIGIN,
         vec![crate::menus::MenuRow::new(
