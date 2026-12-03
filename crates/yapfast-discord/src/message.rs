@@ -1467,6 +1467,10 @@ pub struct Names {
     nicknames: HashMap<(Id, Id), String>,
     /// Members whose server profile is known, with or without a nickname.
     members: HashSet<(Id, Id)>,
+    /// Those Discord said are no longer in a server, by server and user id:
+    /// it told of them leaving, or a lookup of them found no member. Only
+    /// while Yapfast runs; learning them as a member again takes them out.
+    left: HashSet<(Id, Id)>,
     /// Avatar hashes by user id, of those who set one.
     avatars: HashMap<Id, String>,
     /// The server tags of those who wear one, by user id.
@@ -1829,6 +1833,7 @@ impl Names {
             changed(&mut self.joins, key, joined);
         }
         self.members.insert(key);
+        self.left.remove(&key);
         self.version += u64::from(known && learned);
     }
 
@@ -1872,7 +1877,22 @@ impl Names {
         self.boosts.remove(&key);
         self.joins.remove(&key);
         self.members.remove(&key);
+        self.left.insert(key);
         self.version += u64::from(learned);
+    }
+
+    /// Notes that a lookup of `user` in `guild` found no member: they left,
+    /// or were kicked or banned.
+    pub fn not_found(&mut self, guild: &str, user: &str) {
+        if let Some(key) = member_key(guild, user) {
+            self.left.insert(key);
+        }
+    }
+
+    /// Whether Discord said `user` is no longer in `guild`; see
+    /// [`Self::forget_member`] and [`Self::not_found`].
+    pub fn left(&self, guild: &str, user: &str) -> bool {
+        member_key(guild, user).is_some_and(|key| self.left.contains(&key))
     }
 
     /// When a member's timeout ends, in Unix milliseconds, if they're timed
@@ -3760,5 +3780,20 @@ mod tests {
             Reply::quoting(&original),
             Reply::Message { content, .. } if content == "<:AMkiss:123> and <a:party:7>"
         ));
+    }
+
+    #[test]
+    fn a_member_who_left_is_remembered_until_they_come_back() {
+        let mut names = Names::default();
+        assert!(!names.left("10", "5"));
+        // A members lookup found no such member.
+        names.not_found("10", "5");
+        assert!(names.left("10", "5") && !names.left("11", "5"));
+        // Back in the server.
+        names.learn_member("10", &json!({"user": {"id": "5", "username": "eve"}}));
+        assert!(!names.left("10", "5"));
+        // Discord said they left.
+        names.forget_member("10", "5");
+        assert!(names.left("10", "5"));
     }
 }

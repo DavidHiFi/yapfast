@@ -1012,6 +1012,11 @@ impl Tracker {
                 for member in data["members"].as_array().into_iter().flatten() {
                     self.learn_member(guild, member);
                 }
+                // Asked by id, those who aren't members come back here.
+                let gone = data["not_found"].as_array().into_iter().flatten();
+                for user in gone.filter_map(Value::as_str) {
+                    self.write_names().not_found(guild, user);
+                }
                 true
             }
             // Discord sends STREAM_CREATE to the streamer and those who

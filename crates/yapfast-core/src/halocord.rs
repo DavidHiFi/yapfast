@@ -37,6 +37,10 @@ pub mod bulk_friend_remove;
 pub mod last_active;
 pub mod relationship_notifier;
 pub mod watch_user;
+// port3
+pub mod dead_members;
+pub mod message_latency;
+pub mod more_user_tags;
 
 use crate::{
     application::{Action, Application, Effect, INVITE_AGES, INVITE_USES},

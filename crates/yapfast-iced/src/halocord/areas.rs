@@ -143,6 +143,8 @@ pub fn area(id: &str) -> Area {
         | id::SOLO_AUDIO
         | id::RANDOM_VOICE => Area::Voice,
         id::DM_READ_RECEIPT | id::NOTIFICATION_VOLUME | id::BIG_FILE_UPLOAD => Area::Chat,
+        // port3
+        id::DEAD_MEMBERS | id::MESSAGE_LATENCY | id::MORE_USER_TAGS => Area::Chat,
         _ => super::port_media::area(id).unwrap_or(Area::Other),
     }
 }

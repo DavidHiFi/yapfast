@@ -50,12 +50,13 @@ mod media_buttons;
 mod members;
 mod menus;
 mod messages;
+mod port3;
+mod port_calls2;
 mod port_media;
 mod port_messages;
 mod port_misc;
 mod port_servers;
 mod port_users;
-mod port_calls2;
 mod presence;
 mod profile_copy;
 mod rail_top;
@@ -108,6 +109,10 @@ pub use menus::{
 #[cfg(test)]
 pub use menus::{decoration_page, song_links, song_page};
 pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, message_ink, notes};
+pub use port_calls2::{
+    Calls2, anti_move, fake_detector_mark, message as calls2_message, notification_gain,
+    person_buttons, random_settle, solo_audio, soloed, stage_over_limit, viewers_tip, voice_save,
+};
 pub use port_media::message_buttons as song_buttons;
 #[cfg(test)]
 pub use port_media::{Media, ids::*};
@@ -116,10 +121,6 @@ pub use port_servers::{new_servers, profile_server};
 pub use port_users::follow_user;
 pub use rail_top::rail_top;
 pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_request_badge};
-pub use port_calls2::{
-    Calls2, anti_move, fake_detector_mark, message as calls2_message, notification_gain,
-    person_buttons, random_settle, solo_audio, soloed, stage_over_limit, viewers_tip, voice_save,
-};
 #[cfg(test)]
 pub use song_buttons::known as song_buttons_known;
 pub use user_colors::{dm_name_color, load_user_colors, name_color};
@@ -256,6 +257,10 @@ pub mod id {
     pub const SOLO_AUDIO: &str = "solo-audio";
     pub const RANDOM_VOICE: &str = "random-voice";
     pub const BIG_FILE_UPLOAD: &str = "big-file-upload";
+    // port3
+    pub const DEAD_MEMBERS: &str = "dead-members";
+    pub const MESSAGE_LATENCY: &str = "message-latency";
+    pub const MORE_USER_TAGS: &str = "more-user-tags";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -374,6 +379,10 @@ pub static PLUGINS: &[Plugin] = &[
     port_calls2::SOLO_AUDIO,
     port_calls2::RANDOM_VOICE,
     port_calls2::BIG_FILE_UPLOAD,
+    // port3
+    port3::DEAD_MEMBERS,
+    port3::MESSAGE_LATENCY,
+    port3::MORE_USER_TAGS,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what
