@@ -167,7 +167,8 @@ nicknames, time out, kick and ban. In voice, server mute, deafen and move people
 to another channel, from their menu or by dragging them there. Edit your server
 profile, and leave. Join a server by invite, from the + under your servers or a
 link in chat, and open a scheduled event from its link to mark yourself
-interested. Folders show up as they do in Discord.
+interested. Folders show up as they do in Discord; drag servers together to
+make one, and rename or recolour it from its menu.
 
 <p align="center">
   <img src="docs/images/features/server-settings.webp" width="640" alt="Server Settings on a role's Display page: its name, a gold color picked, and its icon.">
@@ -211,7 +212,6 @@ interested. Folders show up as they do in Discord.
 ### Not there yet
 
 - Activities.
-- Making and changing server folders.
 - A server's form for new members, such as its rules, when you join. Yapfast
   sends you to Discord in your browser to fill it in.
 - Captchas, sort of. If Discord asks for one while you link or join a server,

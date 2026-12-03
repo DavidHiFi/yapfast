@@ -1428,6 +1428,25 @@ impl Tracker {
             folder,
             before,
         )?;
+        self.show_server_list(patch)
+    }
+
+    /// Names and colours a folder of the server list, as
+    /// [`settings::edit_folder`] does.
+    pub(super) fn edit_folder(
+        &mut self,
+        folder: &str,
+        name: Option<&str>,
+        color: Option<u32>,
+    ) -> Option<super::ServerListWrite> {
+        let joined = self.servers.iter().map(|server| server.id.as_str());
+        let patch = settings::edit_folder(&self.server_list, joined, folder, name, color)?;
+        self.show_server_list(patch)
+    }
+
+    /// Shows the server list a patch writes before Discord agrees, with
+    /// what to put back if it refuses; none when it changes nothing.
+    fn show_server_list(&mut self, patch: String) -> Option<super::ServerListWrite> {
         let shown = settings::server_list(&patch)?;
         if *self.server_list == shown {
             return None;

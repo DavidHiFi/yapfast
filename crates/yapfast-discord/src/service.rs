@@ -744,6 +744,13 @@ enum Request {
         before: Option<bool>,
         reply: oneshot::Sender<Option<ServerListWrite>>,
     },
+    /// A folder's new name and colour, from its Folder Settings.
+    EditFolder {
+        folder: String,
+        name: Option<String>,
+        color: Option<u32>,
+        reply: oneshot::Sender<Option<ServerListWrite>>,
+    },
     RestoreServerList(ServerListWrite),
     Favorites(String),
     /// A thread about to open, from its channel object, for the tracker to
@@ -2842,6 +2849,36 @@ impl Discord {
             before,
             reply,
         });
+        self.write_server_list(changed).await
+    }
+
+    /// Names and colours a folder of the server list, everywhere this
+    /// account is signed in, as Discord's Folder Settings does: a blank name
+    /// is none, and `None` is the default colour. The rail shows it at once;
+    /// a refusal puts it back.
+    pub async fn edit_folder(
+        &self,
+        folder: &str,
+        name: Option<&str>,
+        color: Option<u32>,
+    ) -> Result<()> {
+        let _turn = self.folder_writes.lock().await;
+        let (reply, changed) = oneshot::channel();
+        let _ = self.requests.send(Request::EditFolder {
+            folder: folder.to_owned(),
+            name: name.map(str::to_owned),
+            color,
+            reply,
+        });
+        self.write_server_list(changed).await
+    }
+
+    /// Writes the server list the session shows from a change, putting the
+    /// last one back if Discord refuses it.
+    async fn write_server_list(
+        &self,
+        changed: oneshot::Receiver<Option<ServerListWrite>>,
+    ) -> Result<()> {
         let Some(change) = changed.await.context("Discord isn't connected right now")? else {
             return Ok(());
         };

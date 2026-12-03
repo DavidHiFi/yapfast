@@ -71,6 +71,25 @@ pub struct ChannelDialog {
     pub error: Option<String>,
 }
 
+/// Folder Settings for a rail folder of Discord servers: its name and
+/// colour, as Discord's dialog for it changes them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FolderDialog {
+    /// The rail's id for it, such as `discord-folder:7`.
+    pub folder: String,
+    /// Its name and colour as they stand; none for none and the default.
+    pub name: Option<String>,
+    pub color: Option<u32>,
+    /// What the rail calls it without a name: its servers' names.
+    pub placeholder: String,
+    pub saving: bool,
+    pub error: Option<String>,
+}
+
+/// The colours Folder Settings offers besides the default, as Discord's
+/// does: a bright row, then a dark one.
+pub const FOLDER_COLORS: [u32; 20] = ROLE_COLORS;
+
 /// What a [`ChannelDialog`] does, with the room id of the channel or
 /// category it's about.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -239,7 +258,93 @@ impl Application {
             });
             listed.push(MenuChoice::FolderNotifications);
         }
+        if self.state.discord_online && discord::parse_folder(id).is_some() {
+            listed.push(MenuChoice::FolderSettings);
+        }
         listed
+    }
+
+    /// Opens a rail folder's Folder Settings from its menu.
+    pub(super) fn open_folder_settings(&mut self, folder: String) -> Vec<Effect> {
+        if !self
+            .menu_choices(&folder)
+            .contains(&MenuChoice::FolderSettings)
+        {
+            return vec![];
+        }
+        let known = self
+            .state
+            .folder_servers(&folder)
+            .find_map(|server| server.folder.clone());
+        let placeholder = self
+            .state
+            .folder_servers(&folder)
+            .map(|server| server.name.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.state.folder_dialog = Some(FolderDialog {
+            folder,
+            name: known.as_ref().and_then(|known| known.name.clone()),
+            color: known.and_then(|known| known.color),
+            placeholder,
+            saving: false,
+            error: None,
+        });
+        vec![]
+    }
+
+    /// Saves Folder Settings' name and colour, or closes it when neither
+    /// changed. The rail shows them at once; a refusal puts them back.
+    pub(super) fn save_folder_settings(&mut self, name: &str, color: Option<u32>) -> Vec<Effect> {
+        let Some(dialog) = self
+            .state
+            .folder_dialog
+            .as_mut()
+            .filter(|dialog| !dialog.saving)
+        else {
+            return vec![];
+        };
+        let Some(folder) = discord::parse_folder(&dialog.folder).map(str::to_owned) else {
+            return vec![];
+        };
+        let name = Some(name.trim())
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned);
+        if name == dialog.name && color == dialog.color {
+            self.state.folder_dialog = None;
+            return vec![];
+        }
+        dialog.saving = true;
+        dialog.error = None;
+        vec![Effect::Backend(Command::Discord(
+            DiscordCommand::EditFolder {
+                folder,
+                name,
+                color,
+            },
+        ))]
+    }
+
+    /// Closes Folder Settings once Discord took them, or says why not.
+    pub(super) fn folder_saved(&mut self, result: Result<(), String>) {
+        let Some(dialog) = self
+            .state
+            .folder_dialog
+            .as_mut()
+            .filter(|dialog| dialog.saving)
+        else {
+            if let Err(error) = result {
+                self.state.notice = Some(format!("Couldn't save the folder: {error}"));
+            }
+            return;
+        };
+        match result {
+            Ok(()) => self.state.folder_dialog = None,
+            Err(error) => {
+                dialog.saving = false;
+                dialog.error = Some(error);
+            }
+        }
     }
 
     /// How each Discord server of a rail folder notifies this account, by

@@ -108,6 +108,94 @@ fn a_folder_changes_its_servers_notifications_in_one_command() {
 }
 
 #[test]
+fn folder_settings_rename_and_recolour_a_discord_folder() {
+    use chat::DiscordCommand;
+    let mut app = connected();
+    let folder = chat::ServerFolder {
+        id: "discord-folder:7".into(),
+        name: Some("Games".into()),
+        color: None,
+    };
+    let mut servers = owned(&app.state.servers);
+    servers[0].folder = Some(folder.clone());
+    servers[0].discord = true;
+    let first = servers[0].name.clone();
+    servers.push(ChatServer {
+        id: "discord:20".into(),
+        name: "Work".into(),
+        channels: vec![],
+        folder: Some(folder),
+        ..servers[0].clone()
+    });
+    app.apply(Event::Rooms(RoomIndex {
+        rooms: owned(&app.state.rooms),
+        servers,
+    }));
+    let open = |app: &mut Application| {
+        app.dispatch(Action::OpenFolderSettings("discord-folder:7".into()));
+    };
+    // Offline, Discord's folders can't change: no choice, no dialog.
+    assert!(
+        !app.menu_choices("discord-folder:7")
+            .contains(&MenuChoice::FolderSettings)
+    );
+    open(&mut app);
+    assert_eq!(app.state.folder_dialog, None);
+
+    app.state.discord_online = true;
+    assert!(
+        app.menu_choices("discord-folder:7")
+            .contains(&MenuChoice::FolderSettings)
+    );
+    open(&mut app);
+    let dialog = app.state.folder_dialog.clone().unwrap();
+    assert_eq!(dialog.name.as_deref(), Some("Games"));
+    assert_eq!(dialog.color, None);
+    assert_eq!(dialog.placeholder, format!("{first}, Work"));
+
+    // Nothing changed: Done just closes it.
+    assert!(
+        app.dispatch(Action::SaveFolderSettings {
+            name: " Games ".into(),
+            color: None,
+        })
+        .is_empty()
+    );
+    assert_eq!(app.state.folder_dialog, None);
+
+    open(&mut app);
+    let save = |app: &mut Application, name: &str| {
+        app.dispatch(Action::SaveFolderSettings {
+            name: name.into(),
+            color: Some(0x2ecc71),
+        })
+    };
+    assert!(matches!(
+        save(&mut app, "  ").as_slice(),
+        [Effect::Backend(Command::Discord(DiscordCommand::EditFolder {
+            folder,
+            name: None,
+            color: Some(0x2ecc71),
+        }))] if folder == "7"
+    ));
+    // One save at a time; a refusal says why and keeps the dialog.
+    assert!(save(&mut app, "Squad").is_empty());
+    app.apply(Event::FolderEdited(Err("Rate limited".into())));
+    let dialog = app.state.folder_dialog.clone().unwrap();
+    assert_eq!(
+        (dialog.saving, dialog.error.as_deref()),
+        (false, Some("Rate limited"))
+    );
+    assert!(matches!(
+        save(&mut app, "Squad").as_slice(),
+        [Effect::Backend(Command::Discord(DiscordCommand::EditFolder { name: Some(name), .. }))]
+            if name == "Squad"
+    ));
+    app.apply(Event::FolderEdited(Ok(())));
+    assert_eq!(app.state.folder_dialog, None);
+}
+
+#[test]
 fn menus_offer_what_fits_their_conversation_or_server() {
     use MenuChoice::*;
     let mut app = connected();

@@ -83,8 +83,8 @@ pub use new_post::{NewPost, POST_TAGS, POST_TITLE_LIMIT};
 pub use oauth::OAuthDialog;
 pub use place_search::Place;
 pub use places::{
-    ChannelAsk, ChannelDialog, INVITE_AGES, INVITE_USES, InviteDialog, LeaveDialog, ListedCategory,
-    SLOWMODES,
+    ChannelAsk, ChannelDialog, FOLDER_COLORS, FolderDialog, INVITE_AGES, INVITE_USES, InviteDialog,
+    LeaveDialog, ListedCategory, SLOWMODES,
 };
 pub use polls::{
     ANSWER_LIMIT, DraftAnswer, POLL_ANSWERS, POLL_HOURS, PollDraft, PollEdit, QUESTION_LIMIT,
@@ -569,6 +569,9 @@ pub struct AppState {
     /// The dialog that makes, changes or deletes a Discord channel or
     /// category, while it's open.
     pub channel_dialog: Option<ChannelDialog>,
+    /// Folder Settings for a rail folder of Discord servers, while it's
+    /// open.
+    pub folder_dialog: Option<FolderDialog>,
     /// Asks before leaving a Discord server or group DM, while it's open.
     pub leave: Option<LeaveDialog>,
     /// Asks whether a channel dragged into a category takes its
@@ -1091,6 +1094,7 @@ impl AppState {
             || self.scheduled_event.is_some()
             || self.gift.is_some()
             || self.channel_dialog.is_some()
+            || self.folder_dialog.is_some()
             || self.leave.is_some()
             || self.move_sync.is_some()
             || self.profile_editor.is_some()
@@ -2430,6 +2434,15 @@ pub enum Action {
         settings: chat::ChannelSettings,
     },
     CloseChannelDialog,
+    /// Open a rail folder's Folder Settings, by the rail's id for it; save
+    /// the name and colour chosen, a blank name for none and `None` for the
+    /// default colour; or close it.
+    OpenFolderSettings(String),
+    SaveFolderSettings {
+        name: String,
+        color: Option<u32>,
+    },
+    CloseFolderSettings,
     /// Ask before leaving a Discord server, by its server id, or a group
     /// DM, by its room id; tick or untick leaving the group without telling
     /// its other members; leave the one asked about; or stay.
@@ -4200,6 +4213,12 @@ impl Application {
                 self.state.channel_dialog = None;
                 vec![]
             }
+            Action::OpenFolderSettings(folder) => self.open_folder_settings(folder),
+            Action::SaveFolderSettings { name, color } => self.save_folder_settings(&name, color),
+            Action::CloseFolderSettings => {
+                self.state.folder_dialog = None;
+                vec![]
+            }
             Action::AskLeaveServer(server) => self.ask_leave(server),
             Action::AskLeaveGroup(room) => self.ask_leave_group(room),
             Action::ToggleSilentLeave => {
@@ -5216,6 +5235,7 @@ impl Application {
                     self.state.notice = Some(format!("Couldn't save your Favorites: {error}"));
                 }
             }
+            Event::FolderEdited(result) => self.folder_saved(result),
             Event::ServerFiled(result) => {
                 if let Err(error) = result {
                     self.state.notice = Some(format!("Couldn't save your server folders: {error}"));

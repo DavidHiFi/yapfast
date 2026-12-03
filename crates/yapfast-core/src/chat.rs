@@ -3414,6 +3414,14 @@ pub enum DiscordCommand {
         folder: bool,
         before: Option<bool>,
     },
+    /// Names and colours a folder of the server list, by Discord's id for
+    /// it, everywhere the account is signed in: a name of none, and the
+    /// default colour, `None`; [`Event::FolderEdited`] follows.
+    EditFolder {
+        folder: String,
+        name: Option<String>,
+        color: Option<u32>,
+    },
     /// Share the game the Discord account plays, or stop;
     /// [`Event::ShowGameSet`] follows.
     ShowGame(bool),
@@ -4548,6 +4556,8 @@ pub enum Event {
     LoginSessions(Result<Vec<(String, String)>, String>),
     /// Whether the account's server folders were saved.
     ServerFiled(Result<(), String>),
+    /// Whether [`DiscordCommand::EditFolder`] went through, or why not.
+    FolderEdited(Result<(), String>),
     /// Whether [`DiscordCommand::FavoriteChannel`] was saved, or why not.
     ChannelFavorited(Result<(), String>),
     /// Whether [`DiscordCommand::ShowGame`] changed it, or why not.

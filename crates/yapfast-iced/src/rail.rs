@@ -200,7 +200,7 @@ const DROP_EDGE: f32 = 6.0;
 /// How opaque the dragged tile's face is.
 const DRAGGED: f32 = 0.5;
 /// Discord's colour for a folder that wasn't given one.
-const FOLDER_COLOR: u32 = 0x5865f2;
+pub(crate) const FOLDER_COLOR: u32 = 0x5865f2;
 /// The pill at the rail's edge: open, pointed at, unread.
 const PILL_OPEN: f32 = 40.0;
 const PILL_POINTED: f32 = 20.0;

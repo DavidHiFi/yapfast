@@ -809,6 +809,7 @@ impl Application {
         state.scheduled_event = None;
         state.gift = None;
         state.channel_dialog = None;
+        state.folder_dialog = None;
         state.leave = None;
         state.move_sync = None;
         state.profile_editor = None;

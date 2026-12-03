@@ -368,3 +368,48 @@ fn browse_channels_join_joins_a_voice_channels_call() {
     });
     assert!(joins, "the Lounge's call joined");
 }
+
+/// Folder settings, from a Discord folder's menu, renames and recolours
+/// it, and closes once Discord took it.
+#[test]
+fn folder_settings_renames_and_recolours_a_discord_folder() {
+    use yapfast_core::chat::{Command, DiscordCommand, ServerFolder};
+    let (mut app, _folder) = discord_server(0, |_, _| {});
+    change(&mut app, |state| {
+        for server in &mut state.servers {
+            Arc::make_mut(server).folder = Some(ServerFolder {
+                id: "discord-folder:7".into(),
+                name: Some("Games".into()),
+                color: None,
+            });
+        }
+    });
+    choose(&mut app, "discord-folder:7", false, "Folder settings");
+    for words in ["FOLDER NAME", "FOLDER COLOR", "Done"] {
+        assert!(shows(&app, words), "{words}");
+    }
+    interact(&mut app, |ui| {
+        ui.click(Id::new("folder-name")).expect("the name's field");
+        ui.typewrite("!");
+    });
+    let _ = app.update(Message::ServerDialog(
+        crate::server_dialogs::Event::FolderColor(Some(0x2ecc71)),
+    ));
+    app.client.sent.clear();
+    interact(&mut app, |ui| {
+        ui.click("Done").expect("Done");
+    });
+    assert!(
+        matches!(
+            app.client.sent.as_slice(),
+            [Command::Discord(DiscordCommand::EditFolder { folder, name, color })]
+                if folder == "7" && name.as_deref() == Some("Games!") && *color == Some(0x2ecc71)
+        ),
+        "{:?}",
+        app.client.sent
+    );
+    app.client.apply(Event::FolderEdited(Ok(())));
+    let _ = app.sync();
+    assert!(app.client.state().folder_dialog.is_none());
+    assert!(!shows(&app, "FOLDER NAME"), "closed");
+}

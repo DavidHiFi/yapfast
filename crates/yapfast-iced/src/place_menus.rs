@@ -302,6 +302,7 @@ pub fn choose_place(app: &mut App, place: String, choice: MenuChoice) -> Task<Me
         MenuChoice::LeaveGroup => Action::AskLeaveGroup(place),
         MenuChoice::EditServerProfile => Action::EditServerProfile(place),
         MenuChoice::ServerSettings => Action::OpenServerSettings(place),
+        MenuChoice::FolderSettings => Action::OpenFolderSettings(place),
         MenuChoice::EditChannel => Action::OpenChannelSettings(place),
         MenuChoice::Invite => Action::OpenInvite(place),
         MenuChoice::PinChannel | MenuChoice::UnpinChannel => Action::PinChannel {
@@ -901,6 +902,7 @@ pub fn group_of(choice: MenuChoice) -> u8 {
         | MenuChoice::Ban => 5,
         MenuChoice::TransferOwnership => 9,
         MenuChoice::ServerSettings
+        | MenuChoice::FolderSettings
         | MenuChoice::EditServerProfile
         | MenuChoice::CreateChannel
         | MenuChoice::CreateCategory
@@ -931,7 +933,7 @@ pub fn icon(choice: MenuChoice) -> Icon {
         C::AddNickname | C::EditNickname => Icon::UserPen,
         C::LeaveGroup | C::LeaveServer | C::LeaveThread => Icon::LogOut,
         C::Apps => Icon::Slash,
-        C::ServerSettings => Icon::Settings,
+        C::ServerSettings | C::FolderSettings => Icon::Settings,
         C::Unfriend => Icon::UserMinus,
         C::Ignore | C::Unignore | C::HideMuted | C::RemoveFromChannelList | C::UnfollowCategory => {
             Icon::EyeOff
