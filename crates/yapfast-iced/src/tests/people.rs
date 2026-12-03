@@ -239,11 +239,13 @@ fn view_reactions_opens_from_a_messages_menu_and_escape_closes_it() {
                             key: "👍".into(),
                             count: 2,
                             mine: true,
+                            burst: false,
                         },
                         Reaction {
                             key: "🎉".into(),
                             count: 5,
                             mine: false,
+                            burst: false,
                         },
                     ];
                 }

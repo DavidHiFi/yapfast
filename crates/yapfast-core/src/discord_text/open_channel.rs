@@ -1027,7 +1027,7 @@ impl OpenChannel {
         let known = message
             .reactions
             .iter()
-            .find(|reaction| reaction.key == key || reaction.emoji == key);
+            .find(|reaction| !reaction.burst && (reaction.key == key || reaction.emoji == key));
         let emoji = known
             .map_or(key, |reaction| reaction.emoji.as_str())
             .to_owned();
@@ -1067,7 +1067,7 @@ impl OpenChannel {
         let Some(emoji) = message
             .reactions
             .iter()
-            .find(|reaction| reaction.key == key)
+            .find(|reaction| reaction.key == key && !reaction.burst)
             .map(|reaction| reaction.emoji.clone())
         else {
             return;
@@ -1101,7 +1101,7 @@ impl OpenChannel {
                 let reaction = message
                     .reactions
                     .iter()
-                    .find(|reaction| reaction.key == key)?;
+                    .find(|reaction| reaction.key == key && !reaction.burst)?;
                 Some((message.id.clone(), reaction.emoji.clone()))
             });
         let room = self.room.clone();
@@ -1945,6 +1945,7 @@ impl OpenChannel {
                     key: reaction.key.clone(),
                     count: reaction.count,
                     mine: reaction.me,
+                    burst: reaction.burst,
                 })
                 .collect(),
             attachments,
@@ -2235,10 +2236,13 @@ fn change(
             key,
             emoji,
             me,
+            burst,
             added,
         } if id == channel => {
             let order = message.parse().unwrap_or_default();
-            messages.get_mut(&order)?.react(key, emoji, *me, *added);
+            messages
+                .get_mut(&order)?
+                .react(key, emoji, *burst, *me, *added);
             Some(order)
         }
         Live::ReactionsCleared {

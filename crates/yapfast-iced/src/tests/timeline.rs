@@ -133,6 +133,7 @@ fn a_bubbles_reactions_sit_whole_under_the_bubble() {
         key: key.into(),
         count,
         mine: false,
+        burst: false,
     };
     react_to(
         &mut app,
@@ -758,6 +759,7 @@ fn a_click_on_a_reaction_adds_to_it_and_another_takes_it_back() {
         key: "wave".into(),
         count,
         mine,
+        burst: false,
     };
     react_to(&mut app, text, vec![reaction(1, false)]);
     let reactions = |app: &crate::app::App| {
@@ -777,6 +779,32 @@ fn a_click_on_a_reaction_adds_to_it_and_another_takes_it_back() {
 }
 
 #[test]
+fn a_super_reaction_shows_as_its_own_chip_that_a_click_leaves_alone() {
+    use yapfast_core::chat::Reaction;
+    let (mut app, _folder) = preview();
+    let text = "Yep. I should be free after dinner.";
+    let reaction = |count, mine, burst| Reaction {
+        key: "wave".into(),
+        count,
+        mine,
+        burst,
+    };
+    let reactions = |app: &crate::app::App| {
+        let state = app.client.state();
+        let message = state.messages.iter().find(|message| message.body == text);
+        message.expect("the message").reactions.clone()
+    };
+    // Only a super one: a click changes nothing, and nobody's listed.
+    react_to(&mut app, text, vec![reaction(2, false, true)]);
+    interact(&mut app, |ui| {
+        ui.click("wave").expect("the super reaction");
+    });
+    assert_eq!(reactions(&app), [reaction(2, false, true)]);
+    interact(&mut app, |ui| right_click(ui, text));
+    assert!(!shows(&app, "View Reactions"));
+}
+
+#[test]
 fn reacting_follows_what_the_channel_allows() {
     use yapfast_core::chat::{Reaction, Reacts};
     let (mut app, _folder) = preview();
@@ -788,6 +816,7 @@ fn reacting_follows_what_the_channel_allows() {
             key: "wave".into(),
             count: 5,
             mine: false,
+            burst: false,
         }],
     );
     // A Discord channel, which says what reacting its permissions leave.
@@ -843,6 +872,7 @@ fn many_reactions_go_onto_more_lines() {
                 key: format!("reaction{index}"),
                 count: 1,
                 mine: false,
+                burst: false,
             })
             .collect::<Vec<_>>()
     };
@@ -1600,11 +1630,13 @@ fn an_animated_custom_emoji_plays_in_text_and_its_reaction_with_one_player_for_i
                 key: ":party:".into(),
                 count: 2,
                 mine: false,
+                burst: false,
             },
             Reaction {
                 key: ":calm:".into(),
                 count: 1,
                 mine: false,
+                burst: false,
             },
         ],
         ..Default::default()

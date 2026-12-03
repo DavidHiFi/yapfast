@@ -81,8 +81,20 @@ pub(super) fn reactions<'a>(
     let radius = theme.surface_radius("chip", 8.0);
     let mut chips = Vec::with_capacity(message.reactions.len());
     for reaction in &message.reactions {
-        // The accent's wash and edge when this account reacted.
-        let (ground, edge, count) = if reaction.mine {
+        // The accent's wash and edge when this account reacted; a super
+        // reaction edged in the theme's second edge colour, as Discord
+        // rings its super reactions in colour.
+        let (ground, edge, count) = if reaction.burst {
+            (
+                if reaction.mine {
+                    theme.accent_soft
+                } else {
+                    theme.raised
+                },
+                theme.edge_to,
+                theme.text,
+            )
+        } else if reaction.mine {
             (
                 theme.accent_soft,
                 Color {
@@ -159,6 +171,12 @@ pub(super) fn reactions<'a>(
         .align_y(Alignment::Center)
         .style(move |_| crate::style::outlined(ground, edge, radius));
         let mut chip = mouse_area(chip);
+        // A super reaction only shows: a click on it would change the
+        // normal one, and who gave it is a list Yapfast doesn't ask for.
+        if reaction.burst {
+            chips.push(chip.into());
+            continue;
+        }
         if clicks {
             chip = chip
                 .on_press(Message::Menu(crate::menus::Event::React(

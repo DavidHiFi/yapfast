@@ -566,6 +566,8 @@ pub enum Live {
         key: String,
         emoji: String,
         me: bool,
+        /// A super reaction, which counts apart from the normal one.
+        burst: bool,
         added: bool,
     },
     /// Someone voted for an answer of a poll, or took their vote back.

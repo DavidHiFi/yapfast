@@ -718,6 +718,39 @@ fn notifications_say_whether_they_mention_this_account() {
 }
 
 #[test]
+fn a_super_reaction_stays_out_of_who_reacted() {
+    let mut app = connected();
+    let mut reacted = message("e:$bob", false);
+    let reaction = |key: &str, count, mine, burst| Reaction {
+        key: key.into(),
+        count,
+        mine,
+        burst,
+    };
+    reacted.reactions = vec![
+        reaction("👍", 2, false, false),
+        reaction("👍", 1, true, true),
+        reaction("🔥", 3, false, true),
+    ];
+    app.apply(Event::Timeline {
+        room: "dm".into(),
+        messages: timeline(vec![reacted]),
+    });
+    // Who reacted lists the normal ones, and opens on the most of those.
+    assert!(matches!(
+        app.dispatch(Action::ShowReactions { item: "e:$bob".into(), key: None }).as_slice(),
+        [Effect::Backend(Command::Reactors { key, .. })] if key == "👍"
+    ));
+    let listed: Vec<_> = app
+        .state
+        .window_reactions()
+        .iter()
+        .map(|reaction| (reaction.key.as_str(), reaction.count, reaction.burst))
+        .collect();
+    assert_eq!(listed, [("👍", 2, false)]);
+}
+
+#[test]
 fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
     use crate::chat::Reactor;
     let mut app = connected();
@@ -726,6 +759,7 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
         key: key.into(),
         count,
         mine: false,
+        burst: false,
     };
     reacted.reactions = vec![reaction("👍", 2), reaction("🎉", 5)];
     app.apply(Event::Timeline {

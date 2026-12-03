@@ -449,7 +449,7 @@ pub fn open_menu(app: &mut App, index: usize, at: Point) -> Task<Message> {
     if reacts {
         rows.push(row(MenuAct::AddReaction, "Add reaction", Icon::SmilePlus));
     }
-    if !message.reactions.is_empty() {
+    if message.reactions.iter().any(|reaction| !reaction.burst) {
         rows.push(row(MenuAct::ViewReactions, "View Reactions", Icon::Smile));
     }
     if message.can_edit && writes {

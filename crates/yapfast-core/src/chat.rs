@@ -1556,6 +1556,9 @@ pub struct Reaction {
     pub key: String,
     pub count: usize,
     pub mine: bool,
+    /// A Discord super reaction: a chip of its own after the normal one
+    /// with the same `key`, which a click doesn't change.
+    pub burst: bool,
 }
 
 /// Someone who reacted to a message, as a list of them shows them.

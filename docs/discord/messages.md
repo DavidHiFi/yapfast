@@ -240,7 +240,14 @@ Yapfast is back, rather than showing an error.
   server are asked for over the gateway first, so the names are server
   nicknames, as Discord's client shows them. A moderator removes someone's
   reaction with `DELETE …/reactions/{emoji}/0/{user}?location=Message&burst=false`.
-  Super reactions aren't listed apart yet.
+- Super reactions show as a chip of their own after the normal one with the
+  same emoji, as Discord's client shows them, edged in the theme's second edge
+  colour: a message's `count_details` splits `normal` from `burst`, with
+  `me_burst` for this account's, and the gateway's `burst` on a reaction
+  added or removed picks the chip it changes. A super chip only shows: a
+  click on it changes nothing, since adding one takes Nitro's super reactions,
+  and who gave it isn't asked for, so the Reactions window and View Reactions
+  list the normal ones.
 - Messages support text, replies, edits, deletions, reactions, mentions and
   attachments. Up to ten files go with a message, uploaded to Discord's
   storage first and then named in the message. As in Discord's client,
