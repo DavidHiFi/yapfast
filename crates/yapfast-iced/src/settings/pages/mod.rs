@@ -98,6 +98,8 @@ pub enum AccountEvent {
     Unlink,
     Unblock(String),
     MoreBlocked,
+    /// Better blocked users' search was written.
+    FindBlocked(String),
     Open(&'static str),
 }
 

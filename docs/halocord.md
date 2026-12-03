@@ -51,9 +51,9 @@ whole list to carry across.
     Big file upload (the too-large files staged at the window go to Catbox or Litterbox
     instead, `stage_over_limit`, their links landing in the message box).
   - `port3.rs`: the third port's entries (port3): Dead members, Message latency (its least
-    delay, old Android and own-message settings), More user tags (a switch per tag),
-    Pause invites forever, Sort friends and Message fetch timer (its quick-loads switch),
-    whose work is in the core.
+    delay, old Android and own-message settings), More user tags (a switch per tag) and
+    Pause invites forever, Sort friends, Message fetch timer (its quick-loads switch), Better
+    blocked users and Direct message opener, whose work is in the core.
 - `crates/yapfast-core/src/halocord/last_active.rs`, `watch_user.rs`, `relationship_notifier.rs`
   and `bulk_friend_remove.rs`: Last active (a menu row that searches `from:<id>`), Notify user
   changes (notifications when a watched person comes online, goes offline or changes voice
@@ -126,6 +126,12 @@ whole list to carry across.
   the window's `server_settings/people.rs` lists "Until I resume" after the hours; and
   `yapfast-discord`'s `service.rs` `pause_server` turns the feature on for it, off for any other
   choice, pausing DMs for a day. The test is in `application/tests/people.rs`.
+- `crates/yapfast-core/src/halocord/better_blocked_users.rs` (port3): Better blocked users'
+  switch and its search (`finds`). The window's `settings/pages/discord.rs` puts the box over the
+  blocked accounts and lists what it finds.
+- `crates/yapfast-core/src/halocord/direct_message_opener.rs` (port3): Direct message opener's
+  switch and `offer`, which `discord_text/account.rs` calls on the new DM box's Discord search so
+  a typed user id comes up as someone to message.
 - `crates/yapfast-core/src/halocord/message_fetch_timer.rs` (port3): Message fetch timer. Hook 2
   starts a channel's clock as `Command::Open` goes out, hook 1 stops it at the `Latest` page of
   `Event::HistoryLoaded`, and the window's `header.rs` writes `shown` in the top bar.

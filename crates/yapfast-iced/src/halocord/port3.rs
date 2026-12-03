@@ -11,6 +11,8 @@
 //! - Sort friends: the day each friend request was sent, on its row.
 //! - Message fetch timer: how long a channel's messages took to load, in
 //!   its top bar.
+//! - Better blocked users: a search box over Settings' blocked accounts.
+//! - Direct message opener: the new DM box takes a Discord user id.
 
 use yapfast_core::halocord::{self as engine, more_user_tags::Kind as TagKind};
 
@@ -134,6 +136,26 @@ pub(super) const MESSAGE_FETCH_TIMER: Plugin = Plugin {
     hooks: Some(&engine::message_fetch_timer::MessageFetchTimer),
 };
 
+pub(super) const BETTER_BLOCKED_USERS: Plugin = Plugin {
+    id: id::BETTER_BLOCKED_USERS,
+    name: "Better blocked users",
+    about: "Adds a search box to the blocked accounts in Settings, Discord. It finds people by name, username or user id, and shows every match at once.",
+    on_at_first: false,
+    settings: &[],
+    apply: |kept, plugin| engine::better_blocked_users::set(kept.on(plugin)),
+    hooks: None,
+};
+
+pub(super) const DIRECT_MESSAGE_OPENER: Plugin = Plugin {
+    id: id::DIRECT_MESSAGE_OPENER,
+    name: "Direct message opener",
+    about: "Lets the new DM box open a DM with anyone by their Discord user id, even someone Yapfast has never seen. Paste the id and pick them.",
+    on_at_first: false,
+    settings: &[],
+    apply: |kept, plugin| engine::direct_message_opener::set(kept.on(plugin)),
+    hooks: None,
+};
+
 pub(super) const SORT_FRIENDS: Plugin = Plugin {
     id: id::SORT_FRIENDS,
     name: "Sort friends",
@@ -177,6 +199,16 @@ mod tests {
             super::super::PLUGINS
                 .iter()
                 .any(|p| p.id == MESSAGE_FETCH_TIMER.id && p.hooks.is_some())
+        );
+        assert!(
+            super::super::PLUGINS
+                .iter()
+                .any(|p| p.id == BETTER_BLOCKED_USERS.id)
+        );
+        assert!(
+            super::super::PLUGINS
+                .iter()
+                .any(|p| p.id == DIRECT_MESSAGE_OPENER.id)
         );
     }
 }

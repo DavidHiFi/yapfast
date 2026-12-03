@@ -38,6 +38,8 @@ pub mod last_active;
 pub mod relationship_notifier;
 pub mod watch_user;
 // port3
+pub mod better_blocked_users;
+pub mod direct_message_opener;
 pub mod dead_members;
 pub mod message_fetch_timer;
 pub mod message_latency;

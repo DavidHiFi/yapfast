@@ -264,6 +264,8 @@ pub mod id {
     pub const PAUSE_INVITES_FOREVER: &str = "pause-invites-forever";
     pub const SORT_FRIENDS: &str = "sort-friends";
     pub const MESSAGE_FETCH_TIMER: &str = "message-fetch-timer";
+    pub const BETTER_BLOCKED_USERS: &str = "better-blocked-users";
+    pub const DIRECT_MESSAGE_OPENER: &str = "direct-message-opener";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -389,6 +391,8 @@ pub static PLUGINS: &[Plugin] = &[
     port3::PAUSE_INVITES_FOREVER,
     port3::SORT_FRIENDS,
     port3::MESSAGE_FETCH_TIMER,
+    port3::BETTER_BLOCKED_USERS,
+    port3::DIRECT_MESSAGE_OPENER,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what

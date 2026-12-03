@@ -148,6 +148,8 @@ pub fn area(id: &str) -> Area {
         id::PAUSE_INVITES_FOREVER => Area::Servers,
         id::SORT_FRIENDS => Area::Members,
         id::MESSAGE_FETCH_TIMER => Area::Chat,
+        id::BETTER_BLOCKED_USERS => Area::Members,
+        id::DIRECT_MESSAGE_OPENER => Area::Members,
         _ => super::port_media::area(id).unwrap_or(Area::Other),
     }
 }
