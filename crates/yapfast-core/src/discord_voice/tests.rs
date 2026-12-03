@@ -273,6 +273,34 @@ fn missing_voice_users_show_until_gateway_reports_they_left() {
     );
 }
 
+/// Someone the voice server says joined this call shows, with a tile to mute
+/// them by, though the gateway still has them in the channel they came
+/// from; they go when the voice server says they left.
+#[test]
+fn someone_the_gateway_still_places_elsewhere_shows_here() {
+    let mut snapshot = Snapshot::default();
+    snapshot.voice.insert("20".into(), vec![member("7")]);
+    let mut seen = HashSet::new();
+    let fallback = unlisted_call_users(&snapshot, "10", &[7], &[], &mut seen);
+    assert_eq!(fallback, [7]);
+    let tiles = discord_participants(
+        &snapshot,
+        "10",
+        "1",
+        &State::default(),
+        &[],
+        &fallback,
+        &|_| (Some("Guest".into()), String::new()),
+        false,
+        None,
+        &Cameras::start(None),
+    );
+    assert_eq!(tiles.len(), 1);
+    assert_eq!(tiles[0].person, "7");
+    assert!(tiles[0].connected);
+    assert!(unlisted_call_users(&snapshot, "10", &[], &[], &mut seen).is_empty());
+}
+
 /// This account's own tile says what everyone else sees, a fake deafen
 /// included, while the real mute and deafen stay as they are.
 #[test]
