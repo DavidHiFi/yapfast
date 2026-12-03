@@ -50,6 +50,8 @@ mod media_buttons;
 mod members;
 mod menus;
 mod messages;
+mod own3_calls;
+mod own3_voice;
 mod port_media;
 mod port_messages;
 mod port_misc;
@@ -107,6 +109,8 @@ pub use menus::{
 #[cfg(test)]
 pub use menus::{decoration_page, song_links, song_page};
 pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, message_ink, notes};
+pub use own3_calls::rejoin_call;
+pub use own3_voice::{auto_cam_off, spare_friends};
 pub use port_media::message_buttons as song_buttons;
 #[cfg(test)]
 pub use port_media::{Media, ids::*};
@@ -118,7 +122,7 @@ pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_reques
 #[cfg(test)]
 pub use song_buttons::known as song_buttons_known;
 pub use user_colors::{dm_name_color, load_user_colors, name_color};
-pub use user_tools::{popover_rows, stop_mic_test_in_call};
+pub use user_tools::{RADAR_FILE, popover_rows, recall_radar, stop_mic_test_in_call};
 pub use voice::{follow_majority, in_voice_mark, unmute_mark, voice_count};
 pub use voice_messages::subscription as voice_subscription;
 #[cfg(test)]
@@ -239,6 +243,12 @@ pub mod id {
     pub const RELATIONSHIP_NOTIFIER: &str = "relationship-notifier";
     pub const FOLLOW_USER: &str = "follow-user";
     pub const BULK_FRIEND_REMOVE: &str = "bulk-friend-remove";
+    // own3
+    pub const MIC_SPAM_GUARD: &str = "mic-spam-guard";
+    pub const HALO_CALLS_REJOIN: &str = "halo-calls-rejoin";
+    pub const STEREO_GUARD: &str = "stereo-guard";
+    pub const VOICE_STATE_FIX: &str = "voice-state-fix";
+    pub const AUTO_CAM_OFF: &str = "auto-cam-off";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -345,6 +355,12 @@ pub static PLUGINS: &[Plugin] = &[
     port_users::RELATIONSHIP_NOTIFIER,
     port_users::FOLLOW_USER,
     port_users::BULK_FRIEND_REMOVE,
+    // own3
+    own3_voice::MIC_SPAM_GUARD,
+    own3_calls::HALO_CALLS_REJOIN,
+    own3_voice::STEREO_GUARD,
+    own3_voice::VOICE_STATE_FIX,
+    own3_voice::AUTO_CAM_OFF,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what

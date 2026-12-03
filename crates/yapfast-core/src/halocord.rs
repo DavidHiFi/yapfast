@@ -37,6 +37,13 @@ pub mod bulk_friend_remove;
 pub mod last_active;
 pub mod relationship_notifier;
 pub mod watch_user;
+// own3
+pub mod guard_notices;
+pub mod last_call;
+pub mod mic_guard;
+pub mod stereo_guard;
+pub mod voice_state_fix;
+pub mod auto_cam_off;
 
 use crate::{
     application::{Action, Application, Effect, INVITE_AGES, INVITE_USES},

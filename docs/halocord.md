@@ -44,6 +44,41 @@ whole list to carry across.
   channel, from what the app already holds), Relationship notifier (notifications when a
   friend, a sent request or a server goes away other than by your own hand) and Bulk friend
   remove's picks and queue.
+- `crates/yapfast-core/src/halocord/mic_guard.rs` (own3): Mic spam guard. In the call's own
+  20 ms frames it holds a person silent after sustained extreme loudness and brings them back
+  over 1.5 s after a quiet spell, and with Balance volumes moves each voice towards one level
+  within limits. `set(Some(Settings))` turns it on, `None` off.
+  `spare` takes the people never touched (friends, while Leave friends alone is on) and
+  `take_happened` what it did, for its notices.
+- `crates/yapfast-core/src/halocord/stereo_guard.rs` (own3): Stereo guard. In the same frames
+  it scores each person's stereo width, side pan and pan swing over 4 s, holds someone whose
+  score stays past the level (after a second's grace from when they're first heard) and brings
+  them back over 1.5 s once their sound has stayed 6 dB under the level for the wait. `set`,
+  `spare` and `take_happened` as Mic spam guard's.
+- `crates/yapfast-core/src/halocord/guard_notices.rs` (own3): the two guards' notices ("Muted
+  X for extreme loudness.", "Muted X for stereo audio (-22 dB).", "X is back at their own
+  volume."), raised in the call's room by each plugin's `Hooks::after`; names come from the
+  call, then friends, then the id.
+- `crates/yapfast-core/src/halocord/voice_state_fix.rs` (own3): Voice state fix. Its
+  `Hooks::after` compares the mute and deafen the call's server lists for this account with
+  what it should show (`halocord::voice_state`, so fake mute counts), and when they stay apart
+  2.5 s sends the voice state again by waking the voice loop's `fake_changed` wait (no change to
+  the fake voice code), at most every 15 s, with an optional notice.
+- `crates/yapfast-core/src/halocord/auto_cam_off.rs` (own3): Auto camera off's rules, its watch
+  of who is in the call (people there when the call or the camera began don't count) and its
+  notice; ranks come from `halocord::staff::rank` over `Application::member_standing`.
+- `crates/yapfast-iced/src/halocord/own3_voice.rs` (own3): the entries and settings of Mic spam
+  guard, Stereo guard, Voice state fix and Auto camera off; `spare_friends`, which `sync.rs`'
+  `sync` calls after `rejoin_call` to hand both guards the friends list; and `auto_cam_off`,
+  called next, which turns the camera off with `voice::Command::Video(false)`.
+  `tests/halocord_own3.rs` is their window test (and Rejoin calls').
+- `crates/yapfast-core/src/halocord/last_call.rs` (own3): Rejoin calls. Keeps the call this
+  account is in in `halocord-last-call.json` in the data folder, and decides, under the
+  plugin's rules (wait, age, only DMs, skip an empty call), whether a start goes back in.
+- `crates/yapfast-iced/src/halocord/own3_calls.rs` (own3): the entry and settings of Rejoin
+  calls, and `rejoin_call`, which `sync.rs`' `sync` calls after `halocord::follow_user`: it
+  feeds the core the call off the client's state and joins as `follow_user` does
+  (`RequestJoinVoice` then `ConfirmVoiceSwitch`).
 - `crates/yapfast-core/src/halocord/fake_dms.rs`: Fake DMs: messages kept in
   `halocord-fake-dms.json` in the data folder, merged into a chat as it is
   published, with the "Local" mark, the menu rows and `parse_when`. Never sent.
@@ -428,7 +463,10 @@ Window (`yapfast-iced`):
 - `status.rs`: the popover's bottom uses `account::full_height`.
   Before User Settings, `halocord::popover_rows`' rows (Better user tools), each sending its
   `Press` as the top bar's buttons do.
-- `sync.rs`: `sync` starts with `halocord::stop_mic_test_in_call` (Better user tools) and
+- `sync.rs`: `sync` starts with `halocord::stop_mic_test_in_call` and `halocord::recall_radar`
+  (Better user tools: Off the radar keeps what it put aside, the status and whether the game
+  showed, in the data folder's `halocord-off-the-radar.json`, so a restart while off the radar
+  still puts it back; the file goes once it's back) and
   `halocord::follow_majority` (Follow majority: who has been in your voice channel with
   you, kept in `Kept::voice_company`, not kept on disk; once another voice channel of the
   server holds more than half of them, two at least, it joins that one). It goes on with
@@ -668,6 +706,9 @@ Core (`yapfast-core`):
     `halocord::add_mono` and the loop moves on (four lines). Stream and Matrix
     sound are left as they are.
   - `mod flat;`.
+  - In `Hearing::tick`, `halocord::mic_guard::tick` and `halocord::stereo_guard::tick` look at
+    everyone's frame and each person's volume is multiplied by both guards' `multiplier` (Mic
+    spam guard and Stereo guard, own3; a few lines).
   - `Gate` takes its block size as a const generic (`Gate<const N: usize = BLOCK>`),
     so the flat microphone gates stereo blocks with the same gate.
   - `MicrophoneThread::start` calls `flat::run(request, denoiser)` in place of
