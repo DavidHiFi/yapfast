@@ -7,6 +7,10 @@
 //!   to reach Discord.
 //! - More user tags: Owner, Admin, Staff, Mod, VC Mod and Chat Mod tags by
 //!   what a member may do in the server.
+//! - Pause invites forever: "Until I resume" in a server's Security Actions.
+//! - Sort friends: the day each friend request was sent, on its row.
+//! - Message fetch timer: how long a channel's messages took to load, in
+//!   its top bar.
 
 use yapfast_core::halocord::{self as engine, more_user_tags::Kind as TagKind};
 
@@ -104,6 +108,42 @@ pub(super) const MORE_USER_TAGS: Plugin = Plugin {
     hooks: Some(&engine::more_user_tags::MoreUserTags),
 };
 
+pub(super) const PAUSE_INVITES_FOREVER: Plugin = Plugin {
+    id: id::PAUSE_INVITES_FOREVER,
+    name: "Pause invites forever",
+    about: "Adds \"Until I resume\" to a server's Security Actions, beside its hours, so invites stay paused until you turn them back on. You need to be able to manage the server.",
+    on_at_first: false,
+    settings: &[],
+    apply: |kept, plugin| engine::pause_invites_forever::set(kept.on(plugin)),
+    hooks: None,
+};
+
+pub(super) const MESSAGE_FETCH_TIMER: Plugin = Plugin {
+    id: id::MESSAGE_FETCH_TIMER,
+    name: "Message fetch timer",
+    about: "Shows how long a channel's messages took to load when you opened it, like \"Loaded in 312 ms\", in the channel's top bar.",
+    on_at_first: false,
+    settings: &[off(
+        "show_all",
+        "Show quick loads",
+        "Show the time even when the messages came in under a tenth of a second.",
+    )],
+    apply: |kept, plugin| {
+        engine::message_fetch_timer::set(kept.flag(plugin, &plugin.settings[0]));
+    },
+    hooks: Some(&engine::message_fetch_timer::MessageFetchTimer),
+};
+
+pub(super) const SORT_FRIENDS: Plugin = Plugin {
+    id: id::SORT_FRIENDS,
+    name: "Sort friends",
+    about: "Friend requests already come newest first. This adds the day each one was sent to its row on the Requests screen.",
+    on_at_first: false,
+    settings: &[],
+    apply: |kept, plugin| engine::sort_friends::set(kept.on(plugin)),
+    hooks: None,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,5 +163,20 @@ mod tests {
             assert!(plugin.hooks.is_some());
         }
         assert_eq!(MESSAGE_LATENCY.settings.len(), 3);
+        assert!(
+            super::super::PLUGINS
+                .iter()
+                .any(|p| p.id == PAUSE_INVITES_FOREVER.id)
+        );
+        assert!(
+            super::super::PLUGINS
+                .iter()
+                .any(|p| p.id == SORT_FRIENDS.id)
+        );
+        assert!(
+            super::super::PLUGINS
+                .iter()
+                .any(|p| p.id == MESSAGE_FETCH_TIMER.id && p.hooks.is_some())
+        );
     }
 }

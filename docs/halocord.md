@@ -51,7 +51,8 @@ whole list to carry across.
     Big file upload (the too-large files staged at the window go to Catbox or Litterbox
     instead, `stage_over_limit`, their links landing in the message box).
   - `port3.rs`: the third port's entries (port3): Dead members, Message latency (its least
-    delay, old Android and own-message settings) and More user tags (a switch per tag),
+    delay, old Android and own-message settings), More user tags (a switch per tag),
+    Pause invites forever, Sort friends and Message fetch timer (its quick-loads switch),
     whose work is in the core.
 - `crates/yapfast-core/src/halocord/last_active.rs`, `watch_user.rs`, `relationship_notifier.rs`
   and `bulk_friend_remove.rs`: Last active (a menu row that searches `from:<id>`), Notify user
@@ -118,6 +119,19 @@ whole list to carry across.
   `note` keeps each live message's gap between its nonce and its id, the old Android fix and
   the amber, red and grey tones as Vencord has them) and More user tags (Owner, Admin, Staff,
   Mod, VC Mod and Chat Mod by permissions from `member_standing`, the first shown that fits).
+- `crates/yapfast-core/src/halocord/pause_invites_forever.rs` (port3): Pause invites forever's
+  switch and its pause with no end (`FOREVER`, 0 hours). `people_input.rs` takes it as Security
+  Actions' hours only while the plugin is on; `server_settings/invites.rs` opens the dialog on it
+  when the server has `INVITES_DISABLED` and sets or clears that feature once a save goes through;
+  the window's `server_settings/people.rs` lists "Until I resume" after the hours; and
+  `yapfast-discord`'s `service.rs` `pause_server` turns the feature on for it, off for any other
+  choice, pausing DMs for a day. The test is in `application/tests/people.rs`.
+- `crates/yapfast-core/src/halocord/message_fetch_timer.rs` (port3): Message fetch timer. Hook 2
+  starts a channel's clock as `Command::Open` goes out, hook 1 stops it at the `Latest` page of
+  `Event::HistoryLoaded`, and the window's `header.rs` writes `shown` in the top bar.
+- `crates/yapfast-core/src/halocord/sort_friends.rs` (port3): Sort friends' switch and the day a
+  friend request was sent (`sent_on`). `yapfast-discord`'s `service/tracker.rs` hands each
+  request its `since`, and the window's `friends/requests.rs` adds the day to the request's row.
 - `crates/yapfast-core/src/halocord/copy_user_mention.rs`: Copy mention in a
   Discord user's menu.
 - `crates/yapfast-core/src/halocord/copy_media_link.rs`: Copy file link in a file's

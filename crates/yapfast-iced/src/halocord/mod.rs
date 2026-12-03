@@ -261,6 +261,9 @@ pub mod id {
     pub const DEAD_MEMBERS: &str = "dead-members";
     pub const MESSAGE_LATENCY: &str = "message-latency";
     pub const MORE_USER_TAGS: &str = "more-user-tags";
+    pub const PAUSE_INVITES_FOREVER: &str = "pause-invites-forever";
+    pub const SORT_FRIENDS: &str = "sort-friends";
+    pub const MESSAGE_FETCH_TIMER: &str = "message-fetch-timer";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -383,6 +386,9 @@ pub static PLUGINS: &[Plugin] = &[
     port3::DEAD_MEMBERS,
     port3::MESSAGE_LATENCY,
     port3::MORE_USER_TAGS,
+    port3::PAUSE_INVITES_FOREVER,
+    port3::SORT_FRIENDS,
+    port3::MESSAGE_FETCH_TIMER,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what

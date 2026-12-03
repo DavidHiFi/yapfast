@@ -40,6 +40,8 @@ pub(super) struct Request<'a> {
     pub(super) message: Option<&'a str>,
     pub(super) time: String,
     pub(super) unread: bool,
+    /// The day their friend request was sent, with SortFriends on.
+    pub(super) sent: String,
 }
 
 /// The requests screen's rows.
@@ -94,6 +96,7 @@ pub(super) fn request_rows(
                 .and_then(|room| room.preview.as_ref().map(|preview| preview.text.as_str())),
             time: String::new(),
             unread: false,
+            sent: yapfast_core::halocord::sort_friends::sent_on(request.since),
         };
         if let Some(room) = room {
             with_room(&mut row, room);
@@ -129,6 +132,7 @@ pub(super) fn request_rows(
                 message: room.preview.as_ref().map(|preview| preview.text.as_str()),
                 time: String::new(),
                 unread: false,
+                sent: String::new(),
             };
             with_room(&mut row, room);
             list.push(row);
@@ -228,6 +232,11 @@ pub(super) fn request_item<'a>(
         (_, Some(true), false) => "Sent you a friend request",
         (_, Some(false), _) => "You sent a friend request",
         (_, None, _) => "Wants to message you",
+    };
+    let about = if request.sent.is_empty() {
+        about.to_owned()
+    } else {
+        format!("{about}, sent {}", request.sent)
     };
     let bold = request.unread || request.friend == Some(true);
     let mut words = column![

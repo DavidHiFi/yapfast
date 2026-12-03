@@ -331,6 +331,21 @@ pub fn view<'a>(ctx: crate::ctx::Ctx<'a>) -> Element<'a, Message> {
             .width(Length::Fill),
         );
     }
+    // Message fetch timer: how long the channel's messages took to load.
+    if let Some(took) = ctx
+        .state
+        .selected
+        .as_deref()
+        .and_then(yapfast_core::halocord::message_fetch_timer::shown)
+    {
+        head = head.push(
+            text(took)
+                .size(13)
+                .font(MEDIUM)
+                .color(theme.muted)
+                .wrapping(text::Wrapping::None),
+        );
+    }
     if !header.direct
         && header.members_n > 0
         && let Some((template, role)) = ctx.themes.chrome(&theme.id).and_then(|chrome| {
