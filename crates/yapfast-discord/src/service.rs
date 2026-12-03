@@ -1779,7 +1779,10 @@ impl Discord {
         if sent.is_err() {
             self.discard(&uploads).await;
         }
-        let names: Vec<&str> = uploads.iter().map(|upload| upload.filename.as_str()).collect();
+        let names: Vec<&str> = uploads
+            .iter()
+            .map(|upload| upload.filename.as_str())
+            .collect();
         crate::halocord::staged::forget(&names);
         let value = sent?;
         self.write_names().learn_message(server(guild), &value);
@@ -2662,7 +2665,10 @@ impl Discord {
     /// description such as "Discord Client on Windows, Berlin, Germany".
     pub async fn login_sessions(&self) -> Result<Vec<(String, String)>> {
         let answer = self.api.login_sessions().await?;
-        let sessions = answer["user_sessions"].as_array().cloned().unwrap_or_default();
+        let sessions = answer["user_sessions"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         Ok(sessions
             .iter()
             .filter_map(|session| {

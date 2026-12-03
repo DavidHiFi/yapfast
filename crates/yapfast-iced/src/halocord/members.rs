@@ -475,15 +475,15 @@ fn day_words(day: &str, today: NaiveDate) -> Option<String> {
 pub(super) const VIEW_ICONS: Plugin = Plugin {
     id: id::VIEW_ICONS,
     name: "View icons",
-    about: "Click the banner on a profile, or the picture on a full profile, to open it full size in your browser; View decoration in someone's menu opens the decoration around their picture, moving.",
+    about: "View decoration in someone's menu opens the decoration around their picture, moving.",
     on_at_first: false,
     settings: &[],
     apply: |_, _| {},
     hooks: None,
 };
 
-/// What a click on a profile's picture at `url` sends while View icons is
-/// on: it opens the picture at its biggest.
+/// What a click on a profile's picture at `url` sends: it opens the picture
+/// at its biggest.
 pub(super) const CLICKABLE_ROLES: Plugin = Plugin {
     id: id::CLICKABLE_ROLES,
     name: "Clickable roles",
@@ -561,10 +561,9 @@ pub fn zoomable<'a>(
     }
 }
 
-pub fn full_picture(cx: Ctx<'_>, url: Option<&str>) -> Option<Message> {
-    let url = url.filter(|_| cx.layout.halocord.is(id::VIEW_ICONS))?;
+pub fn full_picture(_: Ctx<'_>, url: Option<&str>) -> Option<Message> {
     Some(Message::Profile(crate::profile::Event::ViewPicture(
-        biggest(url),
+        biggest(url?),
     )))
 }
 

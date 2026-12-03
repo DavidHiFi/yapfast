@@ -7,7 +7,11 @@ use crate::halocord::{Change, PLUGINS, changed, id, place};
 
 fn switch(app: &mut crate::app::App, id: &str, on: bool) {
     let plugin = place(id).expect("the plugin");
-    changed(&mut app.layout, &mut app.client, Change::Switch { plugin, on });
+    changed(
+        &mut app.layout,
+        &mut app.client,
+        Change::Switch { plugin, on },
+    );
 }
 
 /// Platform emulator: the identify properties say the chosen app while it is

@@ -80,7 +80,7 @@ fn the_counts_show_at_the_top_of_the_server_list_as_set() {
     let (with_idle, without_idle) = ((online + 1).to_string(), online.to_string());
     let servers = servers.to_string();
     assert!(shows(&app, &with_idle), "on at first, the friends around");
-    assert!(!shows(&app, &servers), "only the friends at first");
+    assert!(shows(&app, &servers), "both counts at first");
     let plugin = place(SERVER_COUNTS).expect("the plugin");
     set(
         &mut app,

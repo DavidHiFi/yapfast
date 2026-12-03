@@ -534,6 +534,10 @@ pub fn view<'a>(ctx: crate::ctx::Ctx<'a>) -> Element<'a, Message> {
         for card in ctx.active_now {
             cards = cards.push(active_card(ctx, card, now));
         }
+        cards = cards.padding(Padding {
+            right: 12.0,
+            ..Padding::ZERO
+        });
         page = page.push(
             scroll_view(cards)
                 .height(Length::Fill)
@@ -614,15 +618,6 @@ fn active_card<'a>(ctx: crate::ctx::Ctx<'a>, card: &'a Card, now: u64) -> Elemen
         let last = index + 1 == card.rows.len();
         body = body.push(active_row(ctx, entry, last));
     }
-    let activity_themed = ctx
-        .themes
-        .content(&theme.id, ctx.layout.theme_content.contains(&theme.id))
-        .is_some_and(|c| c.activity == yapfast_core::themes::content::Follow::Theme);
-    let border = if activity_themed {
-        theme.surface_border("card", 16.0, 1.0, edge)
-    } else {
-        crate::style::outlined(ground, edge, 16.0).border
-    };
     container(body)
         .width(Length::Fill)
         .clip(true)

@@ -4,10 +4,7 @@
 //! account hasn't got (`Action::ImportFavoriteGifs`). The file dialogs work
 //! as Backup & Restore's do.
 
-use iced::{
-    Alignment, Element, Task,
-    widget::row,
-};
+use iced::{Alignment, Element, Task, widget::row};
 use yapfast_core::{application::GifView, chat::FavoriteGif};
 
 use super::port_media::{Media, ids, message};
@@ -140,8 +137,20 @@ pub fn header_buttons<'a>(cx: Ctx<'a>) -> Option<Element<'a, Message>> {
     let theme = cx.look.theme;
     Some(
         row![
-            action(theme, "Export", Look::Plain, Some(message(Media::GifExport))).small(),
-            action(theme, "Import", Look::Plain, Some(message(Media::GifImport))).small(),
+            action(
+                theme,
+                "Export",
+                Look::Plain,
+                Some(message(Media::GifExport))
+            )
+            .small(),
+            action(
+                theme,
+                "Import",
+                Look::Plain,
+                Some(message(Media::GifImport))
+            )
+            .small(),
         ]
         .spacing(6)
         .align_y(Alignment::Center)
@@ -173,7 +182,8 @@ mod tests {
 
     #[test]
     fn halocord_a_bare_list_reads_and_other_files_do_not() {
-        let bare = r#"[{"url":"https://klipy.com/gifs/a","src":"https://static.klipy.com/a.webp"}]"#;
+        let bare =
+            r#"[{"url":"https://klipy.com/gifs/a","src":"https://static.klipy.com/a.webp"}]"#;
         assert_eq!(read(bare).unwrap().len(), 1);
         assert!(read("not json").is_none());
         assert!(read(r#"{"kind":"something-else","version":1,"gifs":[]}"#).is_none());

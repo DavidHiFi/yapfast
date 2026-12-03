@@ -34,7 +34,7 @@ fn escaped(text: &str) -> Cow<'_, str> {
         }
         lines.push(if !fenced && is_bullet(line) {
             let at = line.len() - line.trim_start().len();
-            format!("{}\{}", &line[..at], &line[at..])
+            format!("{}\\{}", &line[..at], &line[at..])
         } else {
             line.to_owned()
         });
@@ -56,11 +56,14 @@ mod tests {
 
     #[test]
     fn escapes_each_marker_but_not_in_code() {
-        assert_eq!(escaped("- one\n* two\n  + three"), "\- one\n\* two\n  \+ three");
+        assert_eq!(
+            escaped("- one\n* two\n  + three"),
+            "\\- one\n\\* two\n  \\+ three"
+        );
         assert_eq!(escaped("a - b\n-no"), "a - b\n-no");
         assert_eq!(
             escaped("```\n- keep\n```\n- go"),
-            "```\n- keep\n```\n\- go"
+            "```\n- keep\n```\n\\- go"
         );
     }
 

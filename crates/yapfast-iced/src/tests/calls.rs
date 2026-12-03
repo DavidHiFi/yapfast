@@ -35,6 +35,16 @@ fn in_call() -> (App, tempfile::TempDir, String) {
     (app, folder, room)
 }
 
+#[test]
+fn stopping_a_share_unpauses_the_next_preview() {
+    let (mut app, _folder, _) = in_call();
+    app.call.preview_paused = true;
+
+    crate::call::call_sync(&mut app);
+
+    assert!(!app.call.preview_paused);
+}
+
 /// Discord's client keeps the user's own mute apart from deafening: a
 /// call joined deafened undeafens to the microphone its other preference
 /// asks for, and deafening in a call leaves the mute as it was.

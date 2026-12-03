@@ -80,6 +80,8 @@ impl Hooks for MuteAllServers {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
     use crate::application::Application;
 
@@ -87,10 +89,10 @@ mod tests {
     fn mutes_each_server_and_marks_them_read() {
         let mut app = Application::default();
         for id in ["a", "b"] {
-            app.state.servers.push(crate::chat::ChatServer {
+            app.state.servers.push(Arc::new(crate::chat::ChatServer {
                 id: id.into(),
                 ..Default::default()
-            });
+            }));
         }
         let rows = MuteAllServers.server_menu("a", &app);
         assert_eq!(rows, [(MUTE_ALL, "Mute all servers and mark read")]);
@@ -119,11 +121,11 @@ mod tests {
     #[test]
     fn offers_unmute_only_while_one_is_muted() {
         let mut app = Application::default();
-        app.state.servers.push(crate::chat::ChatServer {
+        app.state.servers.push(Arc::new(crate::chat::ChatServer {
             id: "a".into(),
             muted: true,
             ..Default::default()
-        });
+        }));
         let rows = MuteAllServers.server_menu("a", &app);
         assert_eq!(rows, [(UNMUTE_ALL, "Unmute all servers")]);
         let picked = MuteAllServers.server_pick(UNMUTE_ALL, "a", &app);

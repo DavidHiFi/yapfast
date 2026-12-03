@@ -714,8 +714,14 @@ fn stage_tile(
         Slot::OwnScreen => {
             let sharing = voice.sharing.as_ref();
             let live = sharing.is_some_and(|sharing| sharing.phase == SharePhase::Live);
-            let status = share_status(voice);
-            let framed = frame(app, OWN_SCREEN, corners);
+            let status = if app.call.preview_paused {
+                "Preview paused"
+            } else {
+                share_status(voice)
+            };
+            let framed = (!app.call.preview_paused)
+                .then(|| frame(app, OWN_SCREEN, corners))
+                .flatten();
             let note = (!live && framed.is_some()).then_some(status);
             viewers = sharing.and_then(|sharing| stream_viewers(app, &sharing.viewers, None));
             let content =
@@ -892,7 +898,9 @@ fn stage_tile(
         on_press = Message::Nothing;
         tile = tile.on_double(Message::Call(Event::Full(!full)));
     }
-    if let (Some(user), Some(room)) = (right, voice.room.clone()) {
+    if slot == Slot::OwnScreen {
+        tile = tile.on_right(|at| Message::Call(Event::SharePreviewMenu(at)));
+    } else if let (Some(user), Some(room)) = (right, voice.room.clone()) {
         tile =
             tile.on_right(move |at| Message::Call(Event::Person(room.clone(), user.clone(), at)));
     }

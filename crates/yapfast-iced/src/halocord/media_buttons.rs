@@ -5,11 +5,7 @@
 use iced::{Alignment, Color, Element, widget::container, widget::row};
 
 use super::{clip_upload, gif_maker, voice_messages};
-use crate::{
-    app::Message,
-    ctx::Ctx,
-    pictures::Icon,
-};
+use crate::{app::Message, ctx::Ctx, pictures::Icon};
 
 /// One round button of the message box, in the box's own look.
 pub fn slot<'a>(
@@ -38,10 +34,7 @@ pub fn slot_tinted<'a>(
 
 /// Hook: the media plugins' buttons before the message box's `buttons`
 /// (`docs/halocord.md`).
-pub fn buttons<'a>(
-    cx: Ctx<'a>,
-    buttons: impl Into<Element<'a, Message>>,
-) -> Element<'a, Message> {
+pub fn buttons<'a>(cx: Ctx<'a>, buttons: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     let discord = cx
         .state
         .selected

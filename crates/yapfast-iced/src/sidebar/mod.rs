@@ -7,8 +7,8 @@
 
 use crate::widgets::scroll_view;
 use iced::{
-    Alignment, Color, Element, Length, Padding, Point, Task,
-    widget::{Space, column, container, row, stack},
+    Color, Element, Length, Point, Task,
+    widget::{column, container, stack},
 };
 use yapfast_core::application::{Action, DmScreen, MenuChoice, Navigation};
 
@@ -489,53 +489,6 @@ fn in_scope(app: &App, id: &str) -> bool {
 }
 
 impl<'a> View<'a> {
-    fn server_rule(self, rule: yapfast_core::themes::lists::Rule) -> Element<'a, Message> {
-        use yapfast_core::themes::lists::RuleStyle;
-
-        let colour = crate::themes::argb(rule.colour);
-        let available = (width(self.cx.layout, self.cx.look.theme) - rule.inset * 2.0).max(1.0);
-        let line: Element<'a, Message> = match rule.style {
-            RuleStyle::Solid => controls::bar(colour, Length::Fill, rule.width).into(),
-            RuleStyle::Dashed | RuleStyle::Dotted => {
-                let segment = if rule.style == RuleStyle::Dotted {
-                    rule.width
-                } else {
-                    rule.width * 4.0
-                };
-                let gap = rule.width * 2.0;
-                let count = (available / (segment + gap)).ceil().max(1.0) as usize;
-                let mut pieces = row![].spacing(gap);
-                for _ in 0..count {
-                    pieces = pieces.push(
-                        container(Space::new())
-                            .width(segment)
-                            .height(rule.width)
-                            .style(move |_| {
-                                rounded(
-                                    colour,
-                                    if rule.style == RuleStyle::Dotted {
-                                        rule.width / 2.0
-                                    } else {
-                                        0.0
-                                    },
-                                )
-                            }),
-                    );
-                }
-                container(pieces).width(Length::Fill).clip(true).into()
-            }
-        };
-        container(line)
-            .padding(Padding {
-                left: rule.inset,
-                right: rule.inset,
-                ..Padding::ZERO
-            })
-            .width(Length::Fill)
-            .height(rule.width)
-            .into()
-    }
-
     pub fn sidebar_view(self) -> Element<'a, Message> {
         let theme = self.cx.look.theme;
         let gap = self

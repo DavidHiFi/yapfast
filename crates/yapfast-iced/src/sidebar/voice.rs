@@ -185,6 +185,9 @@ impl<'a> super::View<'a> {
                 });
                 face = face.push(controls::live_pill_in(theme, activity_themed, watch));
             }
+            let fake_local = live.is_some_and(|live| live.local);
+            let fake_mute = fake_local && yapfast_core::halocord::fake_mute();
+            let fake_deafen = fake_local && yapfast_core::halocord::fake_deafen();
             if person.speaking_blocked {
                 face = face.push(
                     tooltip(
@@ -194,17 +197,21 @@ impl<'a> super::View<'a> {
                     )
                     .gap(4),
                 );
-            } else if person.muted || person.deafened {
+            } else if person.muted || person.deafened || fake_mute || fake_deafen {
                 let ink = if person.server_muted {
                     theme.danger
+                } else if fake_mute || fake_deafen {
+                    theme.live
                 } else {
                     theme.muted
                 };
                 face = face.push(self.cx.look.glyph(Icon::MicOff, 16, ink));
             }
-            if person.deafened {
+            if person.deafened || fake_deafen {
                 let ink = if person.server_deafened {
                     theme.danger
+                } else if fake_deafen {
+                    theme.live
                 } else {
                     theme.muted
                 };

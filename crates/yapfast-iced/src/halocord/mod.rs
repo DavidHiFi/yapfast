@@ -30,25 +30,23 @@
 
 mod areas;
 pub mod backup;
+mod better_sessions;
 mod buttons;
 mod chat;
 mod chat_badges;
 mod clicks;
-mod disguise;
-pub mod deck;
-mod expression_cloner;
-mod better_sessions;
 mod clip_upload;
-mod gif_maker;
-mod lyrics_status;
-mod media_buttons;
-mod voice_messages;
-mod profile_copy;
+pub mod deck;
+mod disguise;
+mod expression_cloner;
 mod fake_dialog;
 mod folder_side;
+mod gif_maker;
 mod gif_transfer;
 mod kept;
 mod last_online;
+mod lyrics_status;
+mod media_buttons;
 mod members;
 mod menus;
 mod messages;
@@ -58,6 +56,7 @@ mod port_misc;
 mod port_servers;
 mod port_users;
 mod presence;
+mod profile_copy;
 mod rail_top;
 mod servers;
 mod song_buttons;
@@ -65,10 +64,12 @@ pub mod updates;
 mod user_colors;
 mod user_tools;
 mod voice;
+mod voice_messages;
 
 pub use areas::{Area, area};
+pub use better_sessions::subscription as sessions_subscription;
 pub(crate) use buttons::card_fit;
-pub use buttons::{Press, card_tray, ellipsized, press, presses, start_button};
+pub use buttons::{Press, ellipsized, press, presses, start_button};
 #[cfg(test)]
 pub(crate) use buttons::{shared, words_width};
 use chat::thousands;
@@ -78,14 +79,17 @@ pub use chat::{
 };
 pub use chat_badges::{badge_pictures, chat_badges, note_badges};
 pub use clicks::{Clicks, click_keys, click_row};
-pub use disguise::{dm_disguised, disguised};
-pub use port_misc::fake_connections;
+pub use disguise::{disguised, dm_disguised};
 pub use fake_dialog::{FakeDialog, FakeEvent, view as fake_view};
 pub use folder_side::{folder_pressed, home_picked, server_picked, server_sidebar};
 pub use gif_transfer::header_buttons as gif_buttons;
 use kept::off;
 pub use kept::{Change, Kept, Kind, Plugin, Setting, changed};
 pub use last_online::{dm_line as last_online, note_presences};
+#[cfg(test)]
+pub use lyrics_status::playing as lyrics_song;
+pub use lyrics_status::subscription as lyrics_subscription;
+pub use media_buttons::buttons as media_row;
 pub use members::{
     Place, add_member_count, dm_marks, exact_day, full_picture, name_marks, platform_marks,
     timeout_clock, timeout_note, tip_member_count,
@@ -103,23 +107,22 @@ pub use menus::{
 #[cfg(test)]
 pub use menus::{decoration_page, song_links, song_page};
 pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, message_ink, notes};
+pub use port_media::message_buttons as song_buttons;
+#[cfg(test)]
+pub use port_media::{Media, ids::*};
+pub use port_misc::fake_connections;
 pub use port_servers::{new_servers, profile_server};
 pub use port_users::follow_user;
 pub use rail_top::rail_top;
 pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_request_badge};
-pub use better_sessions::subscription as sessions_subscription;
-pub use media_buttons::buttons as media_row;
-pub use voice_messages::subscription as voice_subscription;
-#[cfg(test)]
-pub use voice_messages::{cancel as voice_cancel, elapsed as voice_elapsed};
-pub use lyrics_status::{playing as lyrics_song, subscription as lyrics_subscription};
-pub use port_media::message_buttons as song_buttons;
-pub use port_media::{Media, ids::*, tidal_links};
 #[cfg(test)]
 pub use song_buttons::known as song_buttons_known;
 pub use user_colors::{dm_name_color, load_user_colors, name_color};
 pub use user_tools::{popover_rows, stop_mic_test_in_call};
 pub use voice::{follow_majority, in_voice_mark, unmute_mark, voice_count};
+pub use voice_messages::subscription as voice_subscription;
+#[cfg(test)]
+pub use voice_messages::{cancel as voice_cancel, elapsed as voice_elapsed};
 
 // What only the tests reach from outside.
 #[cfg(test)]
@@ -133,9 +136,9 @@ pub use clicks::presses_so_far;
 #[cfg(test)]
 pub use disguise::{clean as disguise_clean, disguise_of};
 #[cfg(test)]
-pub use port_misc::parse_connections;
-#[cfg(test)]
 pub use members::member_totals;
+#[cfg(test)]
+pub use port_misc::parse_connections;
 #[cfg(test)]
 pub use user_colors::parse_hex;
 #[cfg(test)]

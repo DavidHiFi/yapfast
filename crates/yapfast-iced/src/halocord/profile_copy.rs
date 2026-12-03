@@ -108,7 +108,7 @@ async fn pictures(
 }
 
 /// A pick of the row: fetch their pictures when asked to, then save.
-pub fn pick(app: &mut App, user: &str) -> Option<Task<Message>> {
+pub fn pick(app: &App, user: &str) -> Option<Task<Message>> {
     let profile = open_profile(app.client.state(), user)?;
     let kept = &app.layout.halocord;
     let with_pictures = kept.flag(&PROFILE_COPY_BUTTON, &PROFILE_COPY_BUTTON.settings[0]);
@@ -128,9 +128,10 @@ pub fn pick(app: &mut App, user: &str) -> Option<Task<Message>> {
             }),
         ))));
     }
-    Some(Task::perform(pictures(avatar, banner, name), move |result| {
-        port_media::message(Media::ProfileCopied(user.clone(), result))
-    }))
+    Some(Task::perform(
+        pictures(avatar, banner, name),
+        move |result| port_media::message(Media::ProfileCopied(user, result)),
+    ))
 }
 
 #[cfg(test)]
@@ -143,6 +144,9 @@ mod tests {
             sized("https://cdn.discordapp.com/avatars/5/abc.png?size=256").as_deref(),
             Some("https://cdn.discordapp.com/avatars/5/abc.png?size=1024")
         );
-        assert_eq!(sized("https://cdn.discordapp.com/embed/avatars/3.png"), None);
+        assert_eq!(
+            sized("https://cdn.discordapp.com/embed/avatars/3.png"),
+            None
+        );
     }
 }

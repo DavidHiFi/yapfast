@@ -42,7 +42,13 @@ pub const GIF_MAKER: Plugin = Plugin {
             heading: "Time on each picture",
             note: "How long each picture stays before the next.",
             kind: Kind::Choice {
-                names: &["0.1 seconds", "0.2 seconds", "0.5 seconds", "1 second", "2 seconds"],
+                names: &[
+                    "0.1 seconds",
+                    "0.2 seconds",
+                    "0.5 seconds",
+                    "1 second",
+                    "2 seconds",
+                ],
                 values: &[100, 200, 500, 1000, 2000],
                 unless_changed: 500,
             },
@@ -86,7 +92,12 @@ pub fn pick() -> Task<Message> {
                 .pick_files()
                 .await;
             files
-                .map(|files| files.into_iter().map(|file| file.path().to_owned()).collect())
+                .map(|files| {
+                    files
+                        .into_iter()
+                        .map(|file| file.path().to_owned())
+                        .collect()
+                })
                 .unwrap_or_default()
         },
         |paths: Vec<PathBuf>| port_media::message(Media::GifPicked(paths)),
@@ -116,14 +127,12 @@ pub fn build(paths: &[PathBuf], delay: u32, width: u32) -> Result<PathBuf, Strin
         return Err("Pick at least two pictures for a GIF.".to_owned());
     }
     let paths = &paths[..paths.len().min(MOST_FRAMES)];
-    let mut pictures = Vec::with_capacity(paths.len());
-    for path in paths {
-        pictures.push(open(path)?);
-    }
-    let first = &pictures[0];
-    let width = first.width().min(width.max(16)).max(1);
-    let height = (u64::from(first.height()) * u64::from(width) / u64::from(first.width()))
+    let first = open(&paths[0])?;
+    let first_width = first.width();
+    let width = first_width.min(width.max(16)).max(1);
+    let height = (u64::from(first.height()) * u64::from(width) / u64::from(first_width))
         .clamp(1, 4096) as u32;
+    drop(first);
     let folder = std::env::temp_dir().join("yapfast-gifs").join(
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -133,20 +142,18 @@ pub fn build(paths: &[PathBuf], delay: u32, width: u32) -> Result<PathBuf, Strin
     std::fs::create_dir_all(&folder)
         .map_err(|error| format!("Couldn't make room for the GIF: {error}."))?;
     let path = folder.join("made.gif");
-    let file = std::fs::File::create(&path)
-        .map_err(|error| format!("Couldn't save the GIF: {error}."))?;
+    let file =
+        std::fs::File::create(&path).map_err(|error| format!("Couldn't save the GIF: {error}."))?;
     let mut encoder = GifEncoder::new_with_speed(std::io::BufWriter::new(file), 10);
     encoder
         .set_repeat(Repeat::Infinite)
         .map_err(|error| format!("Couldn't make the GIF: {error}."))?;
-    for picture in pictures {
-        let fitted = picture.resize_exact(width, height, FilterType::Triangle).to_rgba8();
-        let frame = Frame::from_parts(
-            fitted,
-            0,
-            0,
-            Delay::from_numer_denom_ms(delay.max(20), 1),
-        );
+    for path in paths {
+        let picture = open(path)?;
+        let fitted = picture
+            .resize_exact(width, height, FilterType::Triangle)
+            .to_rgba8();
+        let frame = Frame::from_parts(fitted, 0, 0, Delay::from_numer_denom_ms(delay.max(20), 1));
         encoder
             .encode_frame(frame)
             .map_err(|error| format!("Couldn't make the GIF: {error}."))?;
@@ -222,7 +229,7 @@ mod tests {
     fn halocord_gif_maker_wants_two_pictures_and_names_a_bad_one() {
         let folder = tempfile::tempdir().unwrap();
         let one = picture(folder.path(), "one.png", 8, 8, 1);
-        assert!(build(&[one.clone()], 100, 100).is_err());
+        assert!(build(std::slice::from_ref(&one), 100, 100).is_err());
         let bad = folder.path().join("bad.png");
         std::fs::write(&bad, b"not a picture").unwrap();
         let error = build(&[one, bad], 100, 100).unwrap_err();

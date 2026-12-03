@@ -2051,7 +2051,7 @@ impl<'a> View<'a> {
                 self.cx,
                 yapfast_core::themes::package::art::ArtSurface::Members,
                 frame,
-                line.into(),
+                line,
                 (height.min(22.0) - 4.0).max(0.0),
                 if fill_width { 22.0 } else { 24.0 },
                 fill_width,

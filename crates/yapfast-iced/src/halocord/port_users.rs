@@ -17,7 +17,7 @@ use yapfast_core::{
     halocord as engine,
 };
 
-use super::{Kind, Plugin, Setting, id, kept::off};
+use super::{Plugin, id, kept::off};
 use crate::{
     app::{App, Message},
     menus::{MenuAct, MenuRow},

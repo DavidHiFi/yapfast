@@ -379,16 +379,6 @@ fn cog_at(app: &crate::app::App) -> iced::Point {
     )
 }
 
-/// A point inside the last button of the plugin row above the name: the
-/// tray's, when some buttons go in it. The row is inset 8 px a side, its
-/// buttons 32 px tall, 32 px wide at the least and 6 px under the card's top.
-fn last_plugin_at(app: &crate::app::App) -> iced::Point {
-    let right = crate::conversation::navigation_ctx(app.ctx()) - crate::account::INSET;
-    let top =
-        app.shell.frame.height - crate::account::INSET - crate::account::full_height(app.ctx());
-    iced::Point::new(right - 8.0 - 16.0, top + 6.0 + 16.0)
-}
-
 /// What a click at `at` in the whole window sends.
 fn clicked_at(app: &crate::app::App, at: iced::Point) -> Vec<Message> {
     let mut ui =
@@ -401,8 +391,8 @@ fn clicked_at(app: &crate::app::App, at: iced::Point) -> Vec<Message> {
 /// The card keeps its Settings cog whatever it carries: in a call with
 /// every one of the User area's buttons and the top bar's buttons on the
 /// row above the name (the bar is the system's), compact, and on the
-/// narrowest sidebar. The buttons with no room on that row go in a tray
-/// that its last button, "More buttons", opens over the card.
+/// narrowest sidebar. The buttons with no room on one row wrap onto the
+/// next, and the card grows to hold them.
 #[test]
 fn the_settings_cog_is_always_on_the_card() {
     use crate::halocord::USER_AREA;
@@ -442,51 +432,29 @@ fn the_settings_cog_is_always_on_the_card() {
     }
     let _ = app.sync();
     assert!(opens_settings(&app), "with every button");
-    let opens_tray = |app: &crate::app::App| {
-        clicked_at(app, last_plugin_at(app))
-            .iter()
-            .any(|message| matches!(message, Message::Account(crate::account::Event::More(true))))
+    let rows = |app: &crate::app::App| {
+        let extras = crate::account::plugin_buttons(app.ctx()).len();
+        crate::halocord::card_fit(app.ctx(), false, extras, false).rows
     };
-    assert!(
-        !opens_tray(&app),
-        "on the sidebar's own width all seven fit on their row"
+    assert_eq!(
+        rows(&app),
+        1,
+        "on the sidebar's own width all seven fit on one row"
     );
-    // On the narrowest sidebar the row's last button is the tray's, and it
-    // opens the rest over the card.
+    let one_row = crate::account::full_height(app.ctx());
+    // On the narrowest sidebar the buttons wrap onto a second row, and the
+    // card grows to hold it.
     app.layout.sidebar_width = Some(180.0);
     assert!(opens_settings(&app), "on the narrowest sidebar");
-    assert!(opens_tray(&app), "the tray's button ends the plugin row");
-    assert!(crate::halocord::card_tray(app.ctx()).is_none());
-    assert!(app.popups_moving().is_empty());
-    let _ = app.update(Message::Account(crate::account::Event::More(true)));
-    assert!(
-        crate::halocord::card_tray(app.ctx()).is_some(),
-        "the tray shows the card's other buttons"
-    );
-    // It grows in as popups do, and shrinks away drawn going.
-    let opening = app.popups_moving();
-    assert_eq!(opening.len(), 1, "the tray's motion");
-    assert!(!opening[0].1, "opening");
-    let _ = app.update(Message::Account(crate::account::Event::More(false)));
-    if !crate::widgets::motion::still() {
-        assert!(
-            crate::halocord::card_tray(app.ctx()).is_some(),
-            "drawn going"
-        );
-        assert_eq!(app.popups_moving(), [(opening[0].0, true)], "closing");
-        let _ = app.update(Message::PopupGone(crate::app::layers::Popup::Layer(
-            crate::app::layers::Layer::CardTray,
-        )));
-    }
-    assert!(crate::halocord::card_tray(app.ctx()).is_none(), "gone");
-    assert!(app.popups_moving().is_empty());
+    assert_eq!(rows(&app), 2, "the buttons stack onto a new row");
+    assert!(crate::account::full_height(app.ctx()) > one_row);
     app.layout.sidebar_width = None;
     flag(&mut app, 0, true);
     assert!(opens_settings(&app), "compact");
 }
 
 /// The name keeps room beside the card's buttons on the sidebar's own
-/// width, however many buttons there are: the rest go in the tray.
+/// width, however many buttons there are: the rest go on more rows.
 #[test]
 fn the_card_keeps_room_for_the_name() {
     let card = (crate::rail::WIDTH + crate::sidebar::WIDTH) - 2.0 * crate::account::INSET;
@@ -494,17 +462,20 @@ fn the_card_keeps_room_for_the_name() {
         for compact in [false, true] {
             let fit = crate::halocord::shared(card, compact, true, extras, false);
             assert!(fit.name_room >= 52.0, "{extras} buttons: {fit:?}");
-            assert!(fit.inline <= extras);
-            assert_eq!(fit.more, fit.inline < extras);
+            assert!(fit.per_row * fit.rows >= extras);
+            // Rows are filled evenly: the last is never more than one short.
+            if extras > 0 {
+                assert!(fit.per_row * (fit.rows - 1) < extras);
+            }
         }
     }
-    // On the narrowest sidebar each plugin button, the tray's included,
-    // keeps 32 px of the row (inset 8 px a side, 4 px between them).
+    // On the narrowest sidebar each plugin button keeps 32 px of its row
+    // (inset 8 px a side, 4 px between them), the rest wrapping below.
     let least = crate::rail::WIDTH + 180.0 - 2.0 * crate::account::INSET;
     let fit = crate::halocord::shared(least, false, true, 7, false);
-    let places = fit.inline + usize::from(fit.more);
-    assert!(fit.more, "{fit:?}");
-    assert!((least - 16.0 - 4.0 * (places - 1) as f32) / places as f32 >= 32.0);
+    assert_eq!(fit.rows, 2, "{fit:?}");
+    let per = fit.per_row as f32;
+    assert!((least - 16.0 - 4.0 * (per - 1.0)) / per >= 32.0);
     // A long name is cut with an ellipsis to its room, not dropped.
     super::install_fonts();
     let cut = crate::halocord::ellipsized(

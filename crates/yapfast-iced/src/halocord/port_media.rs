@@ -52,8 +52,7 @@ pub fn area(id: &str) -> Option<Area> {
         ids::GIF_TRANSFER | ids::EXPRESSION_CLONER | ids::PROFILE_COPY_BUTTON => Some(Area::Chat),
         ids::GIF_MAKER | ids::CLIP_UPLOAD => Some(Area::Buttons),
         ids::VOICE_MESSAGES => Some(Area::Voice),
-        ids::LYRICS_STATUS => Some(Area::Status),
-        ids::BETTER_SESSIONS => Some(Area::Other),
+        ids::LYRICS_STATUS | ids::BETTER_SESSIONS => Some(Area::Status),
         _ => None,
     }
 }
@@ -122,7 +121,8 @@ pub fn update(app: &mut App, media: Media) -> Task<Message> {
         }
         Media::GifImport => gif_transfer::import(),
         Media::Cloned(server, Ok(cloned)) => {
-            app.client.dispatch(Action::CloneExpression { server, cloned });
+            app.client
+                .dispatch(Action::CloneExpression { server, cloned });
             app.sync()
         }
         Media::Cloned(_, Err(words)) => say(app, &words),
@@ -149,7 +149,9 @@ pub fn update(app: &mut App, media: Media) -> Task<Message> {
         } => lyrics_status::fetched(app, &artist, &title, lines),
         Media::GifExported(None) => Task::none(),
         Media::GifExported(Some(true)) => say(app, "Saved your Favorite GIFs to a file."),
-        Media::GifExported(Some(false)) => say(app, "Couldn't save the file there. Try another folder."),
+        Media::GifExported(Some(false)) => {
+            say(app, "Couldn't save the file there. Try another folder.")
+        }
         Media::GifImportRead(None) => Task::none(),
         Media::GifImportRead(Some(None)) => say(app, "Couldn't read that file."),
         Media::GifImportRead(Some(Some(text))) => match gif_transfer::read(&text) {
@@ -243,11 +245,7 @@ pub const TOAST_NOTIFICATIONS: Plugin = Plugin {
             "Direct messages and groups",
             "Messages in direct chats and group chats notify.",
         ),
-        on_switch(
-            "servers",
-            "Server messages",
-            "Messages in servers notify.",
-        ),
+        on_switch("servers", "Server messages", "Messages in servers notify."),
         Setting {
             key: "ignore_people",
             heading: "NEVER NOTIFY FOR",
@@ -323,7 +321,9 @@ pub fn tidal_links(body: &str) -> Vec<Tidal> {
         let Some(id) = parts
             .next()
             .map(|id| id.trim_end_matches(['.', ',', ')', '!', '?']))
-            .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+            .filter(|id| {
+                !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            })
         else {
             continue;
         };

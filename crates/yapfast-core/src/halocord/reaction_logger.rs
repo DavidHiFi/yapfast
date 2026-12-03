@@ -154,7 +154,11 @@ mod tests {
         due.sort_by(|a, b| a.message.cmp(&b.message).then(a.emoji.cmp(&b.emoji)));
         assert_eq!(
             due.iter()
-                .map(|reacted| (reacted.message.as_str(), reacted.emoji.as_str(), reacted.count))
+                .map(|reacted| (
+                    reacted.message.as_str(),
+                    reacted.emoji.as_str(),
+                    reacted.count
+                ))
                 .collect::<Vec<_>>(),
             [("5", "👍", 1)]
         );

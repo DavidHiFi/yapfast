@@ -32,7 +32,11 @@ type Held = Option<(std::path::PathBuf, BTreeMap<String, String>)>;
 static NAMES: Mutex<Held> = Mutex::new(None);
 
 fn names<T>(with: impl FnOnce(&mut Held) -> T) -> T {
-    with(&mut NAMES.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
+    with(
+        &mut NAMES
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()),
+    )
 }
 
 fn read_into(held: &mut Held, path: &Path) {
@@ -83,7 +87,10 @@ pub fn disguise_of(kept: &Kept, person: &str) -> Option<String> {
         return None;
     }
     let person = yapfast_core::discord::sender_user(person).unwrap_or(person);
-    names(|held| held.as_ref().and_then(|(_, kept)| kept.get(person).cloned()))
+    names(|held| {
+        held.as_ref()
+            .and_then(|(_, kept)| kept.get(person).cloned())
+    })
 }
 
 /// Hook: what `person` is called where their name is drawn: the disguise

@@ -29,8 +29,6 @@ mod cosmetics;
 mod discord_account;
 mod ephemeral;
 mod expression_cloner;
-mod login_sessions;
-mod profile_copy;
 mod forum;
 mod gifs;
 mod gift;
@@ -38,6 +36,7 @@ mod header;
 mod interactions;
 mod join;
 mod link_prompts;
+mod login_sessions;
 mod members;
 mod messages;
 mod mfa;
@@ -48,6 +47,7 @@ mod place_search;
 mod places;
 mod polls;
 mod preview;
+mod profile_copy;
 mod profile_editor;
 mod profiles;
 mod reactions;
@@ -62,14 +62,13 @@ mod threads;
 
 pub use arrange::{Landing, MoveSync};
 pub use browse::{BrowseChannels, BrowsedChannel, BrowsedKind};
-pub use expression_cloner::Cloned;
-pub use profile_copy::CopiedProfile;
 pub use channel_settings::{
     ChannelInput, ChannelSection, ChannelSettingsScreen, OverwriteConfirm, OverwriteRules,
     OverwriteState, Overwrites, channel_groups, channel_permission,
 };
 pub use commands::{AppCommands, CommandTarget, SlashCommand};
 pub use cosmetics::Cosmetics;
+pub use expression_cloner::Cloned;
 pub use forum::{ForumInfo, ForumPost, ForumPosts, ForumView};
 pub use gifs::{AskedPicture, GifPicker, GifPicture, GifView};
 pub use gift::GiftDialog;
@@ -90,6 +89,7 @@ pub use places::{
 pub use polls::{
     ANSWER_LIMIT, DraftAnswer, POLL_ANSWERS, POLL_HOURS, PollDraft, PollEdit, QUESTION_LIMIT,
 };
+pub use profile_copy::CopiedProfile;
 pub use profile_editor::{
     BIO_LIMIT, NAME_LIMIT, NotAColour, PRONOUNS_LIMIT, PictureEdit, ProfileEditor, ProfileText,
     parse_colour,
@@ -3207,7 +3207,13 @@ fn pictures_on_screen<'a>(
                 .into_iter()
                 .flatten()
                 .flat_map(|room| &room.people)
-                .filter_map(|person| person.avatar.as_deref()),
+                .flat_map(move |person| {
+                    person
+                        .avatar
+                        .as_deref()
+                        .into_iter()
+                        .chain(tag_badge(cosmetics, &person.tag))
+                }),
         )
         .chain(
             state

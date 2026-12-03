@@ -203,6 +203,8 @@ fn tiles_of(snapshot: &Snapshot, state: &State) -> Vec<Participant> {
         "1",
         state,
         &[],
+        &[],
+        &|_| (Some("Discord user".into()), String::new()),
         true,
         None,
         &Cameras::start(None),
@@ -232,6 +234,43 @@ fn someone_who_left_has_no_tile() {
     assert_eq!(ids(&tiles_of(&snapshot, &state)), ["1", "3"]);
     snapshot.voice.remove("10");
     assert!(tiles_of(&snapshot, &state).is_empty());
+}
+
+#[test]
+fn missing_voice_users_show_until_gateway_reports_they_left() {
+    let mut snapshot = Snapshot::default();
+    let mut seen = HashSet::new();
+    let present = [7, 9];
+    let speaking = [7];
+    let fallback = unlisted_call_users(&snapshot, "10", &present, &speaking, &mut seen);
+    let tiles = discord_participants(
+        &snapshot,
+        "10",
+        "1",
+        &State::default(),
+        &speaking,
+        &fallback,
+        &|_| (Some("Guest".into()), String::new()),
+        false,
+        None,
+        &Cameras::start(None),
+    );
+    assert_eq!(tiles.len(), 2);
+    assert_eq!(tiles[0].person, "7");
+    assert!(tiles[0].speaking);
+    assert_eq!(tiles[1].person, "9");
+    assert!(!tiles[1].speaking);
+
+    snapshot.voice.insert("10".into(), vec![member("7")]);
+    assert_eq!(
+        unlisted_call_users(&snapshot, "10", &present, &speaking, &mut seen),
+        [9],
+    );
+    snapshot.voice.remove("10");
+    assert_eq!(
+        unlisted_call_users(&snapshot, "10", &present, &speaking, &mut seen),
+        [9],
+    );
 }
 
 /// This account's own tile says what everyone else sees, a fake deafen

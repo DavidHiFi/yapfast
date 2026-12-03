@@ -2,6 +2,8 @@
 //! a server's menu, New server settings for a server that shows up, and
 //! Account panel server profile in the account popover.
 
+use std::sync::Arc;
+
 use iced::Point;
 use yapfast_core::{
     application::{Action, Navigation},
@@ -56,6 +58,7 @@ fn open_server_menu(app: &mut App) {
 #[test]
 fn mute_all_servers_adds_its_row_and_mutes_the_server() {
     let (mut app, _folder) = discord_server(0, |_, _| {});
+    let _alone = super::plugin_alone();
     open_server_menu(&mut app);
     assert!(!labels(&app).contains(&"Mute all servers and mark read".to_owned()));
     switch(&mut app, MUTE_ALL_SERVERS);
@@ -79,6 +82,7 @@ fn mute_all_servers_adds_its_row_and_mutes_the_server() {
 #[test]
 fn apply_new_server_settings_sets_the_chosen_defaults() {
     let (mut app, _folder) = discord_server(0, |_, _| {});
+    let _alone = super::plugin_alone();
     switch(&mut app, NEW_GUILD_SETTINGS);
     open_server_menu(&mut app);
     assert!(labels(&app).contains(&"Apply new server settings".to_owned()));
@@ -102,17 +106,18 @@ fn apply_new_server_settings_sets_the_chosen_defaults() {
 #[test]
 fn a_server_that_shows_up_gets_the_new_server_settings_once() {
     let (mut app, _folder) = discord_server(0, |_, _| {});
+    let _alone = super::plugin_alone();
     switch(&mut app, NEW_GUILD_SETTINGS);
     // The servers there already are.
     let _ = crate::halocord::new_servers(&mut app);
     assert!(notifications(&mut app).is_empty());
     super::change(&mut app, |state| {
-        state.servers.push(ChatServer {
+        state.servers.push(Arc::new(ChatServer {
             id: "discord:77".into(),
             name: "Fresh".into(),
             discord: true,
             ..Default::default()
-        });
+        }));
     });
     let _ = crate::halocord::new_servers(&mut app);
     let first = notifications(&mut app);
@@ -128,6 +133,7 @@ fn a_server_that_shows_up_gets_the_new_server_settings_once() {
 #[test]
 fn the_account_panel_edits_the_profile_of_the_open_server() {
     let (mut app, _folder) = discord_server(0, |_, _| {});
+    let _alone = super::plugin_alone();
     app.client
         .dispatch(Action::Navigate(Navigation::Server(SERVER.into())));
     let _ = app.sync();

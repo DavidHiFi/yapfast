@@ -232,6 +232,8 @@ pub enum MenuAct {
     Plugin,
     /// The dock's Show people in the call.
     VoiceFaces,
+    /// Pause only this account's local screen-share preview.
+    PauseSharePreview,
     /// A game the detected games' menu lists, by its name in the row's
     /// `key`: never shown as the game played.
     BlockGame,
@@ -832,6 +834,11 @@ fn carry_out(app: &mut App, row: &MenuRow, ticked: Option<bool>, stays: bool) ->
             crate::layout::store(app.client.root(), "hide_voice_faces", !shown);
             focus
         }
+        MenuAct::PauseSharePreview => {
+            app.call.preview_paused = !app.call.preview_paused;
+            crate::call::stage::place_videos(app);
+            focus
+        }
         MenuAct::Plugin => {
             let item = menu.item.clone().unwrap_or_default();
             let place = menu.place.as_deref();
@@ -1042,6 +1049,7 @@ pub fn act(
         | MenuAct::OpenTextLink
         | MenuAct::BlockGame
         | MenuAct::VoiceFaces
+        | MenuAct::PauseSharePreview
         | MenuAct::Plugin
         | MenuAct::FavoriteSticker => focus,
     }

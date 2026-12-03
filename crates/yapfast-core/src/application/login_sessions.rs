@@ -6,7 +6,7 @@
 use super::*;
 
 impl Application {
-    pub(super) fn check_login_sessions(&mut self) -> Vec<Effect> {
+    pub(super) fn check_login_sessions(&self) -> Vec<Effect> {
         if self.state.preview {
             return vec![];
         }

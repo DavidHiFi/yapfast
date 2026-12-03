@@ -165,6 +165,12 @@ static FAKE_MUTE: AtomicBool = AtomicBool::new(false);
 static FAKE_DEAF: AtomicBool = AtomicBool::new(false);
 static FAKE_CAMERA: AtomicBool = AtomicBool::new(false);
 static FAKE_STREAM: AtomicBool = AtomicBool::new(false);
+static FAKE_CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// Waits for a fake voice or media setting to change.
+pub async fn fake_changed() {
+    FAKE_CHANGED.notified().await;
+}
 
 /// Makes others see this account's camera or Go Live as on, whatever it
 /// really is: the voice state sent to Discord says so, with no camera and
@@ -173,12 +179,23 @@ static FAKE_STREAM: AtomicBool = AtomicBool::new(false);
 pub fn set_fake_media(camera: bool, stream: bool) {
     FAKE_CAMERA.store(camera, Ordering::Relaxed);
     FAKE_STREAM.store(stream, Ordering::Relaxed);
+    FAKE_CHANGED.notify_one();
 }
 
 /// Whether the voice state should say this account's camera is on while it
 /// isn't (Fake camera).
 pub fn fake_camera() -> bool {
     FAKE_CAMERA.load(Ordering::Relaxed)
+}
+
+/// Whether Fake mute is active.
+pub fn fake_mute() -> bool {
+    FAKE_MUTE.load(Ordering::Relaxed)
+}
+
+/// Whether Fake deafen is active.
+pub fn fake_deafen() -> bool {
+    FAKE_DEAF.load(Ordering::Relaxed)
 }
 
 /// Whether the voice state should say this account is going live while it
@@ -194,6 +211,7 @@ pub fn fake_stream() -> bool {
 pub fn set_fake_voice(mute: bool, deaf: bool) {
     FAKE_MUTE.store(mute, Ordering::Relaxed);
     FAKE_DEAF.store(deaf, Ordering::Relaxed);
+    FAKE_CHANGED.notify_one();
     // A call joined meanwhile says deafened from its first voice state.
     #[cfg(feature = "discord")]
     yapfast_discord::halocord::set_fake_deafen(deaf);

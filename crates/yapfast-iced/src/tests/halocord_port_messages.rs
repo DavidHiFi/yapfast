@@ -10,7 +10,9 @@ use yapfast_core::{
 use super::preview;
 use crate::{
     app::App,
-    halocord::{BETTER_FORMATTING, Change, DOWNLOAD_ALL, REACTION_LOGGER, changed, message_rows, place},
+    halocord::{
+        BETTER_FORMATTING, Change, DOWNLOAD_ALL, REACTION_LOGGER, changed, message_rows, place,
+    },
 };
 
 fn switch(app: &mut App, id: &str, on: bool) {

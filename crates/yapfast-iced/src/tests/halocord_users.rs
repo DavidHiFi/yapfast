@@ -138,6 +138,8 @@ fn you_join_the_voice_channel_of_someone_you_follow() {
     let _ = chosen(&mut app, "follow-user/stop", "", Some(someone));
     app.client
         .dispatch(Action::RequestJoinVoice("lounge".into()));
+    // In a call already, Yapfast asks before it moves you, as Discord does.
+    app.client.dispatch(Action::ConfirmVoiceSwitch);
     let _ = app.sync();
     seat(&mut app, &[], &[someone]);
     assert_eq!(room(&app).as_deref(), Some("lounge"));

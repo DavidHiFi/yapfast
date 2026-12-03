@@ -54,7 +54,7 @@ pub fn subscription(app: &App) -> Option<Subscription<Message>> {
 /// Whether the beat counted as `beats` is one to look on, given the
 /// minutes between looks and whether any look has been made yet.
 fn due(beats: u32, minutes: u32, looked: bool) -> bool {
-    !looked || beats % (minutes.max(1) * 60 / BEAT as u32).max(1) == 0
+    !looked || beats.is_multiple_of((minutes * 60 / BEAT as u32).max(1))
 }
 
 /// A beat: ask Discord for the devices when it's time.

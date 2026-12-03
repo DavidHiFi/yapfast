@@ -49,7 +49,9 @@ const ROOM: f32 = CARD_PAD + 48.0 + 12.0 + 8.0 + COG;
 /// height, when working out how tall a card must be. Taken a little wide so a
 /// card is never too short; the extra is blank space at its foot.
 const LETTER: f32 = 7.0;
-const LINE: f32 = 17.0;
+const LINE: f32 = 18.0;
+/// Blank space after the last description line, above the card's bottom edge.
+const DESC_BOTTOM: f32 = 8.0;
 /// The name above the description, with the gap between.
 const NAME: f32 = 20.0 + 4.0;
 
@@ -76,7 +78,7 @@ pub(super) fn card_height(about: &str, width: f32) -> f32 {
             used %= per_line;
         }
     }
-    (CARD_PAD * 2.0 + NAME + lines as f32 * LINE).max(CARD)
+    (CARD_PAD * 2.0 + NAME + lines as f32 * LINE + DESC_BOTTOM).max(CARD)
 }
 
 /// Which plugins the Plugins page lists by their switch.
@@ -489,7 +491,12 @@ impl<'a> Page<'a> {
                 .font(MEDIUM)
                 .wrapping(text::Wrapping::None),
         )
-        .padding([6, 14])
+        .padding(iced::Padding {
+            top: 0.0,
+            bottom: 0.0,
+            left: 14.0,
+            right: 14.0,
+        })
         .height(32)
         .on_press(halo_message(event))
         .style(move |_, status| {

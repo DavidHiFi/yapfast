@@ -354,9 +354,12 @@ pub fn status(person: &Participant) -> &str {
     }
 }
 
-/// Speaking, as the ring and the lists show it: unmuted and connected.
+/// Speaking, as the ring and the lists show it: connected, and for this
+/// account unmuted.
 pub fn speaking(person: &Participant) -> bool {
-    person.speaking && !person.muted && person.connected
+    // Someone else heard talking is speaking, whatever a late voice state
+    // still says about their mute.
+    person.speaking && (!person.muted || !person.local) && person.connected
 }
 
 /// The marks on someone's tile: a crossed microphone while they can't speak,

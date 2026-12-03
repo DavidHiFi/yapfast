@@ -417,7 +417,7 @@ pub(super) fn status_thought<'a>(
         });
     crate::profile::body::thought(
         inks,
-        [(x + 2.0, y + 38.0, 10.0), (x + 16.0, y + 45.0, 20.0)],
+        [(x + 2.0, y + 24.0, 10.0), (x + 16.0, y + 31.0, 20.0)],
         Point::new(x + 6.0, y + 53.0),
         container(face).max_width(180.0).into(),
     )

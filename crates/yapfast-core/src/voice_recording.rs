@@ -74,18 +74,22 @@ fn folder() -> Result<PathBuf, String> {
 
 /// The loudness of one frame, 0 to 1.
 fn level(frame: &[f32]) -> f32 {
-    let peak = frame.iter().fold(0.0f32, |most, sample| most.max(sample.abs()));
+    let peak = frame
+        .iter()
+        .fold(0.0f32, |most, sample| most.max(sample.abs()));
     peak.clamp(0.0, 1.0).sqrt()
 }
 
 /// Records until `stop` is set or `longest` is reached, then writes the file.
-fn record(
-    stop: &AtomicBool,
-    frames: &AtomicU32,
-    longest: Duration,
-) -> Result<Recorded, String> {
-    let mut input = Input::<f32>::open(None, "Yapfast voice message", 48_000, 1, Duration::from_millis(20))
-        .map_err(|error| format!("Couldn't open the microphone: {error}."))?;
+fn record(stop: &AtomicBool, frames: &AtomicU32, longest: Duration) -> Result<Recorded, String> {
+    let mut input = Input::<f32>::open(
+        None,
+        "Yapfast voice message",
+        48_000,
+        1,
+        Duration::from_millis(20),
+    )
+    .map_err(|error| format!("Couldn't open the microphone: {error}."))?;
     let mut encoder = Encoder::new(1, Application::Voice, BITRATE)
         .map_err(|error| format!("Couldn't start recording: {error}."))?;
     let most = (longest.as_millis() / 20) as usize;
@@ -168,7 +172,10 @@ mod tests {
     fn halocord_voice_recording_makes_an_ogg_opus_file_of_what_it_heard() {
         crate::audio_io::silence_audio();
         let recorder = Recorder::start_for(Duration::from_millis(400));
-        std::thread::sleep(Duration::from_millis(600));
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while !recorder.ended() && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         assert!(recorder.ended(), "it stops itself at the longest length");
         let recorded = recorder.finish().unwrap();
         let file = std::fs::read(&recorded.path).unwrap();

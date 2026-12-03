@@ -74,6 +74,8 @@ pub struct Call {
     pub share: Option<popups::Share>,
     pub share_listing: Option<u64>,
     pub listings: u64,
+    /// The local screen-share preview is hidden while the stream keeps sending.
+    pub preview_paused: bool,
     /// The corner picture's corner, and how far it's dragged from it.
     pub left: bool,
     pub bottom: bool,
@@ -169,6 +171,8 @@ pub enum Event {
     /// Someone's voice or stream volume in their menu, and whether it's the
     /// drag's last.
     Volume(bool, u32, bool),
+    /// The user's screen-share preview's context menu.
+    SharePreviewMenu(Point),
     /// Someone in a call right clicked, by the call's room and their id,
     /// where in the window.
     Person(String, String, Point),
@@ -310,6 +314,20 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
         Event::Volume(stream, value, done) => {
             crate::call::popups::person::person_volume(app, stream, value, done);
             return Task::none();
+        }
+        Event::SharePreviewMenu(at) => {
+            let paused = app.call.preview_paused;
+            let row = crate::menus::MenuRow::plain(
+                crate::menus::MenuAct::PauseSharePreview,
+                if paused {
+                    "Resume preview"
+                } else {
+                    "Pause preview"
+                },
+            );
+            app.win.menu =
+                Some(crate::menus::Menu::new(at, vec![row]).width(crate::menus::FIELD_WIDTH));
+            return iced::widget::operation::focus(crate::app::NOBODY);
         }
         Event::Person(room, user, at) => {
             return crate::call::popups::person::open_voice_menu(app, room, user, at);
@@ -465,14 +483,20 @@ pub fn call_sync(app: &mut App) {
     if !crate::call::details::link_measured(app.ctx()) {
         app.call.details.pointed = false;
     }
-    let voice = &app.client.state().voice;
-    if !voice.active() {
+    let (active, sharing) = {
+        let voice = &app.client.state().voice;
+        (voice.active(), voice.sharing.is_some())
+    };
+    if !active {
         app.call.full = false;
         if matches!(app.call.popup, Some(Popup::Share | Popup::Soundboard))
             || app.call.share_listing.is_some()
         {
             crate::call::popups::close_popup(app);
         }
+    }
+    if !sharing {
+        app.call.preview_paused = false;
     }
     crate::call::stage::keep_focus(app);
     crate::call::dock::time_call(app);

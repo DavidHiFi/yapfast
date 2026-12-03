@@ -1,6 +1,6 @@
 //! Discord voice: a call over Yapfast's voice connection with its own audio, from asking
 //! Discord to join until leaving.
-use std::{future::Future, path::Path, pin::Pin, sync::Arc, time::Duration};
+use std::{collections::HashSet, future::Future, path::Path, pin::Pin, sync::Arc, time::Duration};
 
 use anyhow::{Result, bail, ensure};
 use tokio::sync::{mpsc, watch};
@@ -490,14 +490,35 @@ pub(crate) async fn call(
         let mut dropped = false;
         let lost = tokio::time::sleep(MOVE_GRACE);
         tokio::pin!(lost);
+        let mut linked_channel = channel.clone();
+        let mut gateway_seen = HashSet::new();
         loop {
             let talking = capture.as_ref().is_some_and(Capture::talking);
+            let speaking = hearing.speaking();
+            let fallback = if !dropped && channel == linked_channel {
+                unlisted_call_users(
+                    &discord_states.borrow(),
+                    &channel,
+                    &link.present(),
+                    &speaking,
+                    &mut gateway_seen,
+                )
+            } else {
+                Vec::new()
+            };
             let participants = discord_participants(
                 &discord_states.borrow(),
                 &channel,
                 &me,
                 state,
-                &hearing.speaking(),
+                &speaking,
+                &fallback,
+                &|user: &str| {
+                    (
+                        discord.name(guild, user),
+                        discord.avatar((guild != PRIVATE).then_some(guild), user),
+                    )
+                },
                 talking,
                 filming.as_ref().map(|filming| &filming.feed),
                 &cameras,
@@ -566,6 +587,18 @@ pub(crate) async fn call(
                     .and_then(|started| started.inspect_err(|error| tracing::warn!(%error, "could not play the ringback")).ok());
             }
             tokio::select! {
+                _ = crate::halocord::fake_changed() => {
+                    let (shown_muted, shown_deafened) = crate::halocord::voice_state(state.muted, state.deafened);
+                    discord.set_self(
+                        guild,
+                        &channel,
+                        shown_muted,
+                        shown_deafened,
+                        state.camera_phase == CameraPhase::On || crate::halocord::fake_camera(),
+                        crate::halocord::fake_stream(),
+                    );
+                    snapshots.send_replace(state.clone());
+                }
                 command = commands.recv() => {
                     match command {
                         None | Some(Command::Leave) => break,
@@ -1019,12 +1052,14 @@ pub(crate) async fn call(
                     // Discord moved the call to another voice server: the
                     // call carries on there.
                     Live::VoiceMoved { guild: moved, server: next } if moved == guild => {
-                        if dropped || next.endpoint != server.endpoint || next.token != server.token {
+                        if dropped || channel != linked_channel || next.endpoint != server.endpoint || next.token != server.token {
                             tracing::info!("Discord moved the call to another voice server");
                             match tokio::time::timeout(MOVE_TIMEOUT, call.move_to(&next, &channel)).await {
                                 Ok(Ok(())) => {
                                     server = next;
                                     dropped = false;
+                                    linked_channel.clone_from(&channel);
+                                    gateway_seen.clear();
                                 }
                                 Ok(Err(error)) => {
                                     tracing::warn!(error = format!("{error:#}"), "could not follow the call to its new voice server");
@@ -1159,12 +1194,44 @@ fn open_discord_microphone(
     }
 }
 
-/// Everyone in the Discord voice channel, this account first, with a feed
-/// for each camera on: this account's `own`, and the others' from
-/// `cameras`, which keeps one for each who films. The list is the gateway's
-/// live voice states, the same the channel list shows, so someone who
-/// leaves is gone from it at once. The voice server's own roster isn't
-/// added: it can keep naming someone after they left.
+/// The voice connection can discover people before the gateway lists them.
+/// Once the gateway has listed someone, its removal wins over stale voice
+/// packets until the connection stops reporting that user.
+fn unlisted_call_users(
+    snapshot: &Snapshot,
+    channel: &str,
+    present: &[u64],
+    speaking: &[u64],
+    gateway_seen: &mut HashSet<u64>,
+) -> Vec<u64> {
+    let candidates: HashSet<_> = present.iter().chain(speaking).copied().collect();
+    gateway_seen.retain(|user| candidates.contains(user));
+    gateway_seen.extend(
+        snapshot
+            .voice
+            .get(channel)
+            .into_iter()
+            .flatten()
+            .filter_map(|member| member.user_id.parse::<u64>().ok()),
+    );
+    if candidates.iter().any(|user| !gateway_seen.contains(user)) {
+        gateway_seen.extend(
+            snapshot
+                .voice
+                .iter()
+                .filter(|(room, _)| room.as_str() != channel)
+                .flat_map(|(_, members)| members)
+                .filter_map(|member| member.user_id.parse::<u64>().ok())
+                .filter(|user| candidates.contains(user)),
+        );
+    }
+    let mut unlisted: Vec<_> = candidates.difference(gateway_seen).copied().collect();
+    unlisted.sort_unstable();
+    unlisted
+}
+
+/// Everyone in the Discord voice channel, this account first, with the
+/// live voice connection filling gaps in the gateway's member list.
 #[allow(
     clippy::too_many_arguments,
     reason = "each says something about a different person"
@@ -1175,6 +1242,8 @@ fn discord_participants(
     me: &str,
     state: &State,
     speaking: &[u64],
+    unlisted: &[u64],
+    known: &dyn Fn(&str) -> (Option<String>, String),
     talking: bool,
     own: Option<&crate::picture::Feed>,
     cameras: &Cameras,
@@ -1237,6 +1306,32 @@ fn discord_participants(
             }
         })
         .collect();
+    // Those the voice server says are here, or who are heard, while the
+    // gateway's voice states miss them: listed anyway, so they show,
+    // speak and can be muted.
+    for &user in unlisted {
+        let id = user.to_string();
+        if id != me && !participants.iter().any(|person| person.id == id) {
+            let (name, avatar) = known(&id);
+            participants.push(Participant {
+                user: name.unwrap_or_else(|| "Discord user".into()),
+                person: id.clone(),
+                local: false,
+                muted: false,
+                deafened: false,
+                server_muted: false,
+                speaking_blocked: false,
+                server_deafened: false,
+                speaking: speaking.contains(&user),
+                connected: true,
+                problem: None,
+                avatar: Some(avatar),
+                streaming: false,
+                video: cameras.feed(user),
+                id,
+            });
+        }
+    }
     // Those a DM call rings, until they answer or it stops ringing them.
     let ringing = snapshot
         .conversations

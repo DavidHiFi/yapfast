@@ -6,7 +6,7 @@
 use iced::Task;
 use yapfast_core::{
     application::{Action, Cloned},
-    chat::{ChatMessage, Picture, PickedPicture, Pixels, Placement},
+    chat::{ChatMessage, PickedPicture, Picture, Pixels, Placement},
 };
 
 use super::{
@@ -194,7 +194,7 @@ pub fn pick(app: &mut App, key: &str) -> Option<Task<Message>> {
     app.client
         .dispatch(Action::ShowNotice("Getting the picture...".to_owned()));
     let task = Task::perform(fetch(copy), move |result| {
-        port_media::message(Media::Cloned(server.clone(), result))
+        port_media::message(Media::Cloned(server, result))
     });
     Some(Task::batch([app.sync(), task]))
 }
@@ -326,7 +326,10 @@ mod tests {
             name: "pog".into(),
         };
         let made = key(&emoji, "discord:10");
-        assert!(!made.contains('#'), "a '#' would send it to the attachments");
+        assert!(
+            !made.contains('#'),
+            "a '#' would send it to the attachments"
+        );
         assert_eq!(parse(&made), Some((emoji, "discord:10".to_owned())));
 
         let sticker = Copy::Sticker {

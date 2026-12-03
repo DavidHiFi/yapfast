@@ -1758,11 +1758,23 @@ impl<'a> View<'a> {
     fn logo_tile(self, lit: bool) -> Element<'a, Message> {
         let theme = self.cx.look.theme;
         let ground = if lit { theme.active } else { theme.raised };
+        // MochaCord: the friends count's face, edged and lit on pointing.
+        let pill = crate::style::mocha(theme).then(|| crate::style::pill(theme, RADIUS));
         self.cx
             .look
             .drawn(Icon::HaloLogo, 26)
             .boxed(TILE)
-            .style(move |_| rounded(ground, RADIUS))
+            .style(move |_| match pill {
+                Some(pill) => {
+                    let (background, border) = pill.face(lit, false, false);
+                    container::Style {
+                        background,
+                        border,
+                        ..Default::default()
+                    }
+                }
+                None => rounded(ground, RADIUS),
+            })
             .into()
     }
 

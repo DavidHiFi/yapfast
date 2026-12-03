@@ -812,13 +812,18 @@ fn a_skipped_switch_prompt_moves_calls_at_once_and_still_joins_the_first() {
         ] if id == "party-voice"
     ));
     assert!(app.state.switch_voice.is_none());
+    app.apply(Event::Voice(voice::State {
+        phase: Phase::Connected,
+        room: Some("party-voice".into()),
+        ..Default::default()
+    }));
     // Turned back on in the settings, it asks again.
     app.dispatch(Action::SkipSwitchPrompt(false));
     assert!(
-        app.dispatch(Action::RequestJoinVoice("games".into()))
+        app.dispatch(Action::RequestJoinVoice("lounge".into()))
             .is_empty()
     );
-    assert_eq!(app.state.switch_voice.as_deref(), Some("games"));
+    assert_eq!(app.state.switch_voice.as_deref(), Some("lounge"));
 }
 
 #[test]

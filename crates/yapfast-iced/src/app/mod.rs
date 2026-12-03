@@ -118,8 +118,6 @@ pub struct App {
     pub account_pointed: bool,
     /// The account card's overflow of buttons is open, or closed and
     /// still drawn going.
-    pub account_more: bool,
-    pub tray_leaving: bool,
     /// The composer, the edit in its row and the suggestions over them.
     pub composer: crate::composer::Composer,
     /// Files waiting to go and dragged over the window.
@@ -356,8 +354,6 @@ impl App {
             post_author: None,
             account: Default::default(),
             account_pointed: false,
-            account_more: false,
-            tray_leaving: false,
             composer: Default::default(),
             uploads: Default::default(),
             modifiers: keyboard::Modifiers::default(),

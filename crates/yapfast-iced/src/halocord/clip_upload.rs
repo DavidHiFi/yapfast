@@ -74,10 +74,11 @@ pub fn picked(app: &mut App, path: Option<PathBuf>) -> Task<Message> {
         return Task::none();
     };
     let kept = &app.layout.halocord;
-    if kept.on(&CLIP_UPLOAD) && kept.flag(&CLIP_UPLOAD, &CLIP_UPLOAD.settings[0]) {
-        if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
-            staged::mark(name, Staged::Clip);
-        }
+    if kept.on(&CLIP_UPLOAD)
+        && kept.flag(&CLIP_UPLOAD, &CLIP_UPLOAD.settings[0])
+        && let Some(name) = path.file_name().and_then(|name| name.to_str())
+    {
+        staged::mark(name, Staged::Clip);
     }
     app.client.dispatch(Action::Stage(vec![path]));
     app.sync()

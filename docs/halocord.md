@@ -18,9 +18,9 @@ whole list to carry across.
     each area, what each tells the core, the hooks it plugs in while it's on, and
     what the window draws for it. `menus.rs` is the window's side of plug-in
     point 5 (`menu_rows`, `pick`). `buttons.rs` also shares the account card
-    (`card_fit`: the room the name keeps, the plugin buttons on the row above it
-    and the tray for the rest in `card_tray`, the name cut by `ellipsized`, from
-    SickoHours' pull request 2).
+    (`card_fit`: the room the name keeps, the plugin buttons in rows above it,
+    wrapping onto a new row when one is full (`plugin_rows`), the name cut by
+    `ellipsized`, from SickoHours' pull request 2).
   - `rail_top.rs`: Server list indicators (friends online and servers, at the top of
     the server list) and `rail_top`, what plugins put above the home tile: it draws
     Read all's button there too, while its "Where it sits" says the server list.
@@ -393,17 +393,15 @@ Window (`yapfast-iced`):
   (smaller, inside the channel list), hidden dropdown arrows and the extra buttons,
   and says "Faking mute" or "Faking deafen" under the name in a call. The Game
   activity button's `Event::ShowGame` and its arm send `Action::ShowGame`. The
-  plugin buttons (`plugin_buttons`, each drawn by `plugin_button`) sit in a row of
+  plugin buttons (`plugin_buttons`, each drawn by `plugin_button`) sit in rows of
   their own above the name (the kit's `dock_button`), and `full_height` is the card's
-  height with that row. `halocord::card_fit` says how many stay on that row (the rest
-  go behind its last button, "More buttons") and the room the name keeps, cut by
-  `halocord::ellipsized`; `Event::More(bool)` opens and shuts their tray, and
+  height with those rows. `halocord::card_fit` says how many go on each row and how
+  many rows they take, and the room the name keeps, cut by `halocord::ellipsized`;
   `COMPACT_AVATAR`, `COMPACT_BUTTON`, `plugin_buttons` and `plugin_button` are
-  `pub(crate)` for it.
-- `app/mod.rs` and `ctx.rs`: the `account_more` flag (the tray is open); `app/settle.rs`
-  `settle`: one `if` shuts it once nothing is left in the tray, and `CloseMenus` shuts it.
-- `app/view.rs`: `halocord::card_tray`, the tray's layer over the card, with a click
-  outside sending `Event::More(false)`.
+  `pub(crate)` for it. On MochaCord the card's buttons wear the friends count's face
+  (`tinted_button`, the kit's `IconButton::pill`), and `card_dock` rounds the card.
+- `app/view.rs`: on MochaCord with the User area compact, the card sits under the
+  sidebar alone (`account::card_dock`), never over the server list.
 - `profile/body.rs`: `member_since` draws both dates through `halocord::exact_day`
   (Better joined date's whole date and days ago on pointing), and `profile_top` asks
   `halocord::full_picture` what a click on the banner, or on the full profile's
@@ -641,6 +639,11 @@ Kit (`yapfast-iced-kit`) and vendor:
 Core (`yapfast-core`):
 
 - `lib.rs`: `pub mod halocord;`.
+- `voice_recording.rs`: Voice messages' recorder (`Recorder`), HaloCord's own file;
+  `lib.rs` declares it.
+- `application/gifs.rs`: GIF transfer's import adds the file's GIFs to Favorites with
+  `halocord::gif_transfer::merge`.
+- `application/tests.rs`: the `mod halocord_*;` lines for the HaloCord core tests.
 - `stream_worker.rs`: `current_pick`, and `screen_places` (each screen's id as the
   share list gives it, with its place on the desktop and whether it's the main one, from
   `EnumDisplayDevicesW`), for the Stream Deck's screen keys. `Cargo.toml`: the
@@ -725,8 +728,8 @@ Each is a small change on `david/halocord`, with a window test in
 - yapfast#285, Alt+Shift+Down or Up goes to the next channel with unread messages:
   `AppState::next_unread` in the core, `switcher::Event::NextUnread`, and the key in
   `app/subscription.rs`. Muted channels count only when they ping.
-- yapfast#258, pings first in the quick switcher: `switcher_places` puts the places
-  that ping this account first, the most pings first, before any search is typed.
+- yapfast#258, pings in the quick switcher: upstream's Mentions section
+  (`switcher_mentions`) now lists them, so HaloCord's own reorder was dropped.
 - yapfast#117 and #65, a Go Live key: `keybinds::Action::ToggleGoLive` opens Go Live in
   a call and stops a live stream (`keybinds.rs` `toggled`). Mute and deafen keys
   were there already.
@@ -743,7 +746,8 @@ Yapfast's own fix for it lands (its test still passes without ours).
   (`scroll_to_row`); `sync.rs` goes to the end as messages change while
   `at_end` and `from_end > 0.5`.
 - yapfast#286, a message in the DM being read makes the server bar jump:
-  `sync.rs` `make_lists` leaves the selected DM off the rail while `reads()`.
+  upstream's `rail.rs` `read_now` leaves it off the rail now; HaloCord's own
+  hook in `sync.rs` was dropped.
 - yapfast#263, text under the hover bar can't be selected:
   `message/hover_bar.rs` `hover_bar` gives no bar while a drag selects
   (unless its menu or picker is open).

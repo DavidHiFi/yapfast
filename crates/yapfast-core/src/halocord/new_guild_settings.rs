@@ -90,7 +90,7 @@ pub fn set(defaults: Option<Defaults>) {
 
 fn defaults() -> Option<Defaults> {
     let packed = defaults_cell(|cell| cell.load(Ordering::Relaxed));
-    (packed != OUT).then(|| Defaults {
+    (packed != OUT).then_some(Defaults {
         mute: packed & 1 != 0,
         everyone: packed >> 1 & 1 != 0,
         roles: packed >> 2 & 1 != 0,

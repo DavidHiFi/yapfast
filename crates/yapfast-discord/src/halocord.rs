@@ -118,12 +118,16 @@ pub fn set_platform(at: Option<usize>) {
     let chosen = at
         .and_then(|at| PLATFORMS.get(at))
         .map(|&(_, os, browser)| (os, browser));
-    *PLATFORM.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = chosen;
+    *PLATFORM
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = chosen;
 }
 
 /// The `os` and `browser` to identify with, when a platform is chosen.
 pub fn platform() -> Option<(&'static str, &'static str)> {
-    *PLATFORM.read().unwrap_or_else(|poisoned| poisoned.into_inner())
+    *PLATFORM
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// HaloCord's Show song name: whether a Spotify listener's line under their
@@ -177,7 +181,8 @@ mod tests {
             let line = music.first().and_then(|first| first.line());
             crate::activity::subline(music, line.as_deref()).name
         };
-        assert_eq!(shown(&music).as_deref(), Some("Spotify"), "off");
+        set_song_names(false);
+        assert_eq!(shown(&music).as_deref(), Some("Kevin Sherwood"), "off");
         set_song_names(true);
         assert_eq!(shown(&music).as_deref(), Some("Ashes of the Damned"));
         // Another app listening, or Spotify with no song, says its name.

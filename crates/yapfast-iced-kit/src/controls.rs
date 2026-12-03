@@ -293,6 +293,25 @@ pub fn lit_style(
     }
 }
 
+/// [`crate::style::pill`]'s face as a button's style, `radius` round; at
+/// rest while it can't act.
+pub fn pill_style(
+    theme: &Theme,
+    enabled: bool,
+    radius: f32,
+) -> impl Fn(&iced::Theme, button::Status) -> button::Style + Copy {
+    let pick = crate::style::pill(theme, radius);
+    move |_, status| {
+        let lit = enabled && lights(status);
+        let (background, border) = pick.face(lit, lit && status == button::Status::Pressed, false);
+        button::Style {
+            background,
+            border,
+            ..Default::default()
+        }
+    }
+}
+
 /// The style of a card that's a button: `rest` in a 1 px `edge`, `lit`
 /// in `edge_lit` under the pointer.
 pub fn outlined_lit_style(
@@ -1115,6 +1134,8 @@ enum Ground {
     /// Destructive: red on a red wash under the pointer, on a ground at
     /// rest or none.
     Danger(Option<Color>),
+    /// MochaCord's edged face ([`pill_style`]).
+    Pill,
 }
 
 impl<'a> crate::look::Look<'a> {
@@ -1173,6 +1194,12 @@ impl<'a, M: Clone + 'a> IconButton<'a, M> {
     /// On a ground of its own, as `IconButton` with a `fill`.
     pub fn fill(mut self, fill: Color) -> Self {
         self.ground = Ground::Filled(fill);
+        self
+    }
+
+    /// On MochaCord's edged face, as the rail's counts ([`pill_style`]).
+    pub fn pill(mut self) -> Self {
+        self.ground = Ground::Pill;
         self
     }
 
@@ -1253,6 +1280,14 @@ impl<'a, M: Clone + 'a> From<IconButton<'a, M>> for Element<'a, M> {
                 )
                 .into()
             }
+            // Not through `pressed`, whose style is `lit_style`'s type.
+            Ground::Pill => button(face_in(rest_ink))
+                .padding(0)
+                .width(side)
+                .height(side)
+                .on_press_maybe(message.clone())
+                .style(pill_style(theme, enabled, radius))
+                .into(),
             Ground::Danger(fill) => {
                 let rest = pressed(
                     face_in(rest_ink),
@@ -1671,7 +1706,7 @@ pub fn dock_button<'a, M: Clone + 'a>(
     face: crate::widgets::Pic,
     label: impl text::IntoFragment<'a>,
     on: bool,
-    theme: &Theme,
+    theme: &'a Theme,
     message: Option<M>,
 ) -> Element<'a, M> {
     let (rest, lit) = if on {
@@ -1686,19 +1721,31 @@ pub fn dock_button<'a, M: Clone + 'a>(
     let radius = theme.surface_radius("button", 8.0);
     let border = theme.surface_border("button", 8.0, 0.0, Color::TRANSPARENT);
     let shadow = theme.surface_shadow("button", Shadow::default());
+    // MochaCord's edged face, still washed in the live colour while on.
+    let pill = crate::style::mocha(theme).then(|| pill_style(theme, enabled, radius));
     let face = button(face.boxed(Length::Fill))
         .padding(0)
         .width(Length::Fill)
         .height(32)
         .on_press_maybe(message)
-        .style(move |_, status| button::Style {
-            background: Some(if enabled && lights(status) { lit } else { rest }.into()),
-            border: Border {
-                radius: radius.into(),
-                ..border
-            },
-            shadow,
-            ..Default::default()
+        .style(move |iced, status| {
+            let lit_now = enabled && lights(status);
+            if let Some(pill) = pill {
+                let mut style = pill(iced, status);
+                if on {
+                    style.background = Some(if lit_now { lit } else { rest }.into());
+                }
+                return style;
+            }
+            button::Style {
+                background: Some(if lit_now { lit } else { rest }.into()),
+                border: Border {
+                    radius: radius.into(),
+                    ..border
+                },
+                shadow,
+                ..Default::default()
+            }
         });
     iced::widget::tooltip(
         face,

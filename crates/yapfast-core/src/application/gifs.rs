@@ -419,7 +419,8 @@ impl Application {
             return vec![];
         }
         if !self.state.gifs.favorites_fresh {
-            self.state.notice = Some("Your Favorites haven't loaded yet. Try again in a moment.".into());
+            self.state.notice =
+                Some("Your Favorites haven't loaded yet. Try again in a moment.".into());
             return self.load_favorite_gifs();
         }
         let favorites = self.state.favorite_gifs.get_or_insert_with(Vec::new);

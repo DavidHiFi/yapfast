@@ -60,7 +60,7 @@ pub fn elapsed() -> Option<Duration> {
 pub fn cancel() {
     if let Some(recorder) = recording(Option::take) {
         std::thread::spawn(move || {
-            let _ = recorder.finish();
+            drop(recorder.finish());
         });
     }
 }
@@ -89,9 +89,9 @@ pub fn button<'a>(cx: Ctx<'a>) -> Option<Element<'a, Message>> {
         );
         return Some(row![clock, stop].spacing(4).align_y(Alignment::End).into());
     }
-    cx.state.can_attach().then(|| {
-        media_buttons::slot(cx, Icon::Mic, "Record a voice message", press)
-    })
+    cx.state
+        .can_attach()
+        .then(|| media_buttons::slot(cx, Icon::Mic, "Record a voice message", press))
 }
 
 /// Twice a second while recording, so the time moves and a recording that
@@ -99,8 +99,7 @@ pub fn button<'a>(cx: Ctx<'a>) -> Option<Element<'a, Message>> {
 /// picked up.
 pub fn subscription(app: &App) -> Option<Subscription<Message>> {
     (app.layout.halocord.on(&VOICE_MESSAGES) && elapsed().is_some()).then(|| {
-        iced::time::every(Duration::from_millis(500))
-            .map(|_| port_media::message(Media::VoiceTick))
+        iced::time::every(Duration::from_millis(500)).map(|_| port_media::message(Media::VoiceTick))
     })
 }
 
@@ -123,8 +122,12 @@ pub fn toggle(app: &mut App) -> Task<Message> {
 
 /// A tick: a recording that ended by itself is finished.
 pub fn tick(_: &mut App) -> Task<Message> {
-    let ended = recording(|now| now.as_ref().is_some_and(Recorder::ended).then(|| now.take()))
-        .flatten();
+    let ended = recording(|now| {
+        now.as_ref()
+            .is_some_and(Recorder::ended)
+            .then(|| now.take())
+    })
+    .flatten();
     ended.map_or_else(Task::none, finish)
 }
 

@@ -47,7 +47,12 @@ fn halocord_clone_expression_asks_discord_where_the_account_may_add() {
             ..
         }))])
     ));
-    assert!(app.state.notice.as_deref().is_some_and(|words| words.contains("pog")));
+    assert!(
+        app.state
+            .notice
+            .as_deref()
+            .is_some_and(|words| words.contains("pog"))
+    );
 
     let effects = app.dispatch(Action::CloneExpression {
         server: SERVER.into(),

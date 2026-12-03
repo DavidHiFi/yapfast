@@ -1111,15 +1111,16 @@ pub(crate) fn scaled_url(
         return None;
     }
     // HaloCord's Fix images quality can ask for a sharper size.
-    let scale = crate::halocord::image_quality::scale(width, height, max_width).unwrap_or_else(|| {
-        f64::min(
-            1.0,
+    let scale =
+        crate::halocord::image_quality::scale(width, height, max_width).unwrap_or_else(|| {
             f64::min(
-                max_width as f64 / width as f64,
-                max_height as f64 / height as f64,
-            ),
-        )
-    });
+                1.0,
+                f64::min(
+                    max_width as f64 / width as f64,
+                    max_height as f64 / height as f64,
+                ),
+            )
+        });
     let fit = |side: u64| ((side as f64 * scale).round() as u64).max(1);
     let separator = if url.contains('?') { '&' } else { '?' };
     let gif = attachment["content_type"].as_str() == Some("image/gif")

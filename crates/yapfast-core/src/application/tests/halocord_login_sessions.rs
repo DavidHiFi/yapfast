@@ -37,6 +37,8 @@ fn halocord_login_sessions_ask_discord_for_the_devices() {
     let effects = app.dispatch(Action::CheckLoginSessions);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::LoginSessions))]
+        [Effect::Backend(Command::Discord(
+            DiscordCommand::LoginSessions
+        ))]
     ));
 }

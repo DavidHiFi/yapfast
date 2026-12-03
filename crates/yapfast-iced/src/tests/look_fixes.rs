@@ -101,7 +101,8 @@ fn mochacords_user_dock_fills_the_foot_and_compact_tightens_it() {
 fn a_plugin_card_shows_its_whole_description() {
     for width in [1280.0, 820.0, 640.0] {
         let (mut app, _folder) = preview();
-        open(&mut app, Section::Plugins, Size::new(width, 9000.0));
+        // Tall enough that every card is on screen, at one column too.
+        open(&mut app, Section::Plugins, Size::new(width, 100000.0));
         let abouts: Vec<&str> = PLUGINS.iter().map(|plugin| plugin.about).collect();
         let found = texts(&app, |content| abouts.contains(&content));
         assert!(!found.is_empty(), "{width}: plugin cards are listed");

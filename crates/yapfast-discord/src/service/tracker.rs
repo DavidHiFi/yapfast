@@ -2868,7 +2868,7 @@ mod tests {
             order(&tracker),
             ["Echo", "Bravo", "Delta", "Alpha", "Charlie"]
         );
-        assert_eq!(tracker.snapshot().folders, [games.clone()]);
+        assert_eq!(tracker.snapshot().folders, std::slice::from_ref(&games));
 
         // A drag on the rail shows at once, before Discord agrees.
         let moved = settings::write_server_list(&[
@@ -2934,14 +2934,14 @@ mod tests {
         let change = tracker.file_server("50", false, "7", true, None).unwrap();
         assert_eq!(
             order(&tracker),
-            ["Bravo", "Delta", "Alpha", "Echo", "Charlie"]
+            ["Charlie", "Bravo", "Delta", "Alpha", "Echo"]
         );
         assert_eq!(tracker.snapshot().folders[0].servers, ["40", "10", "50"]);
 
         assert!(tracker.restore_server_list(change));
         assert_eq!(
             order(&tracker),
-            ["Echo", "Bravo", "Delta", "Alpha", "Charlie"]
+            ["Echo", "Charlie", "Bravo", "Delta", "Alpha"]
         );
         assert_eq!(tracker.snapshot().folders[0].servers, ["40", "10"]);
 

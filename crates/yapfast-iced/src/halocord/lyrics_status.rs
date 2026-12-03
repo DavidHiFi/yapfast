@@ -141,6 +141,9 @@ fn stamp(text: &str) -> Option<(u64, &str)> {
     let minutes: u64 = minutes.trim().parse().ok()?;
     let (whole, fraction) = seconds.split_once(['.', ':']).unwrap_or((seconds, ""));
     let whole: u64 = whole.trim().parse().ok()?;
+    if whole >= 60 {
+        return None;
+    }
     let fraction = fraction.trim();
     let millis = match fraction.len() {
         0 => 0,
@@ -149,7 +152,11 @@ fn stamp(text: &str) -> Option<(u64, &str)> {
         3 => fraction.parse::<u64>().ok()?,
         _ => return None,
     };
-    Some(((minutes * 60 + whole) * 1000 + millis, after))
+    let total = minutes
+        .checked_mul(60_000)?
+        .checked_add(whole.checked_mul(1_000)?)?
+        .checked_add(millis)?;
+    Some((total, after))
 }
 
 /// The lines of an LRC file with the time each begins at, in order. A line
@@ -202,6 +209,7 @@ fn one_line(line: &str) -> String {
 }
 
 /// The song the account's activities say is playing now.
+#[cfg(test)]
 pub fn playing(app: &App) -> Option<Song> {
     listening(&app.client.state().discord_activities)
 }
@@ -209,14 +217,13 @@ pub fn playing(app: &App) -> Option<Song> {
 /// Once a second, while the plugin is on.
 pub fn subscription(app: &App) -> Option<Subscription<Message>> {
     app.layout.halocord.is(ids::LYRICS_STATUS).then(|| {
-        iced::time::every(Duration::from_secs(1))
-            .map(|_| port_media::message(Media::LyricsTick))
+        iced::time::every(Duration::from_secs(1)).map(|_| port_media::message(Media::LyricsTick))
     })
 }
 
 /// Looks at what's playing: asks lrclib for a new song's lyrics, and puts
 /// the line now sung in the status when it changed.
-pub fn tick(app: &mut App) -> Task<Message> {
+pub fn tick(app: &App) -> Task<Message> {
     let kept = &app.layout.halocord;
     if !kept.is(ids::LYRICS_STATUS) {
         stop(&mut lock());
@@ -243,8 +250,8 @@ pub fn tick(app: &mut App) -> Task<Message> {
         let (artist, title) = (song.artist, song.title);
         return Task::perform(fetch(artist.clone(), title.clone()), move |found| {
             port_media::message(Media::LyricsFetched {
-                artist: artist.clone(),
-                title: title.clone(),
+                artist,
+                title,
                 lines: found,
             })
         });
@@ -269,7 +276,7 @@ pub fn tick(app: &mut App) -> Task<Message> {
 
 /// lrclib's answer for a song came: keep it when the song is still playing.
 pub fn fetched(
-    app: &mut App,
+    app: &App,
     artist: &str,
     title: &str,
     lines: Option<Vec<(u64, String)>>,
@@ -296,10 +303,13 @@ async fn fetch(artist: String, title: String) -> Option<Vec<(u64, String)>> {
     let client = client().ok()?;
     let url = reqwest::Url::parse_with_params(
         "https://lrclib.net/api/get",
-        [("artist_name", artist.as_str()), ("track_name", title.as_str())],
+        [
+            ("artist_name", artist.as_str()),
+            ("track_name", title.as_str()),
+        ],
     )
     .ok()?;
-    let response = client.get(url).send().await.ok()?;
+    let mut response = client.get(url).send().await.ok()?;
     if !response.status().is_success()
         || response
             .content_length()
@@ -307,9 +317,17 @@ async fn fetch(artist: String, title: String) -> Option<Vec<(u64, String)>> {
     {
         return None;
     }
-    let bytes = response.bytes().await.ok()?;
-    if bytes.len() > MOST_BYTES {
-        return None;
+    let mut bytes = Vec::with_capacity(
+        response
+            .content_length()
+            .unwrap_or(0)
+            .min(MOST_BYTES as u64) as usize,
+    );
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if bytes.len().saturating_add(chunk.len()) > MOST_BYTES {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
     }
     let found: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
     let lines = parse_lrc(found["syncedLyrics"].as_str()?);
@@ -320,7 +338,8 @@ async fn fetch(artist: String, title: String) -> Option<Vec<(u64, String)>> {
 mod tests {
     use super::*;
 
-    const LRC: &str = "[ar:Someone]\n[00:01.50] first\n[00:05.00]\n[00:07.2][00:30.25] chorus\n[01:02.123] last";
+    const LRC: &str =
+        "[ar:Someone]\n[00:01.50] first\n[00:05.00]\n[00:07.2][00:30.25] chorus\n[01:02.123] last";
 
     #[test]
     fn halocord_lyrics_are_read_with_the_time_each_line_begins() {
@@ -344,6 +363,12 @@ mod tests {
     }
 
     #[test]
+    fn malformed_lyrics_timestamps_are_ignored_without_overflow() {
+        assert!(parse_lrc("[18446744073709551615:00]bad\n[00:99]bad").is_empty());
+        assert_eq!(parse_lrc("[00:59.99]ok"), [(59_990, "ok".to_owned())]);
+    }
+
+    #[test]
     fn halocord_lyrics_status_says_what_is_sung_or_the_song() {
         let song = Song {
             title: "Title".into(),
@@ -362,7 +387,10 @@ mod tests {
             say(&song, &Lyrics::Missing, 0, true).as_deref(),
             Some("Band - Title")
         );
-        let unstamped = Song { start: None, ..song };
+        let unstamped = Song {
+            start: None,
+            ..song
+        };
         assert_eq!(
             say(&unstamped, &found, 0, true).as_deref(),
             Some("Band - Title"),

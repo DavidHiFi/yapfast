@@ -141,7 +141,10 @@ fn expression_cloner_gives_rows_only_where_it_can_add() {
     );
     let _ = update(
         &mut app,
-        Event::Media(Media::Cloned("discord:1".into(), Err("The download stopped.".into()))),
+        Event::Media(Media::Cloned(
+            "discord:1".into(),
+            Err("The download stopped.".into()),
+        )),
     );
     assert_eq!(
         app.client.state().notice.as_deref(),
@@ -237,7 +240,7 @@ fn halocord_message_box_media_plugins_are_listed_and_off_at_first() {
     ] {
         let plugin = place(id).expect("listed");
         assert!(!PLUGINS[plugin].on_at_first, "{id} is off at first");
-        assert_eq!(area(id), Some(wanted), "{id}");
+        assert_eq!(area(id), wanted, "{id}");
     }
 }
 
@@ -253,7 +256,9 @@ fn halocord_gif_maker_says_why_it_could_not_make_a_gif() {
     assert_eq!(app.client.state().notice, None, "nothing picked");
     let _ = update(
         &mut app,
-        Event::Media(Media::GifMade(Err("Pick at least two pictures for a GIF.".into()))),
+        Event::Media(Media::GifMade(Err(
+            "Pick at least two pictures for a GIF.".into()
+        ))),
     );
     assert_eq!(
         app.client.state().notice.as_deref(),
@@ -287,7 +292,9 @@ fn halocord_clip_upload_marks_the_video_only_when_asked() {
     );
     let _ = update(
         &mut app,
-        Event::Media(Media::ClipPicked(Some("folder/clip-test-marked.mp4".into()))),
+        Event::Media(Media::ClipPicked(Some(
+            "folder/clip-test-marked.mp4".into(),
+        ))),
     );
     assert_eq!(staged::kind_of("clip-test-marked.mp4"), Some(Kind::Clip));
     let _ = update(&mut app, Event::Media(Media::ClipPicked(None)));
@@ -316,7 +323,7 @@ fn halocord_voice_messages_mark_the_recording_and_say_when_it_failed() {
     let _ = update(
         &mut app,
         Event::Media(Media::VoiceMade(Err(
-            "That was too short. Hold on a bit longer.".into()
+            "That was too short. Hold on a bit longer.".into(),
         ))),
     );
     assert_eq!(

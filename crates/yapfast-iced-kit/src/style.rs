@@ -253,6 +253,13 @@ impl Pick {
     }
 }
 
+/// MochaCord's button face, as the rail's friends count wears it: the
+/// chat's dark ground in a 2 px rest edge; under the pointer the raised
+/// ground and the lit edge, the second edge colour while pressed.
+pub fn pill(theme: &Theme, radius: f32) -> Pick {
+    Pick::new(theme, Some(theme.chat), true, radius)
+}
+
 /// The soft shadow under a floating surface in the rice look.
 pub fn soft_shadow(rice: Rice) -> iced::Shadow {
     iced::Shadow {

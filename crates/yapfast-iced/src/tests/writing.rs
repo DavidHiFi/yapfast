@@ -864,6 +864,8 @@ fn send_timestamps_picker_puts_a_timestamp_in() {
     ] {
         changed(&mut app.layout, &mut app.client, change);
     }
+    // The room switch settles first, or it closes the picker opened after it.
+    let _ = app.sync();
     let _ = app.update(Message::HaloCord(Event::TimestampMenu));
     let menu = app.win.menu.as_ref().expect("the picker");
     assert_eq!(menu.rows[0].label, "In 15 minutes");

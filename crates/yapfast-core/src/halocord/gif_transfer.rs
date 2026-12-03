@@ -6,7 +6,11 @@ use crate::chat::FavoriteGif;
 /// them. A page `kept` has already, one that comes twice, and one with no
 /// picture are left out. How many it added.
 pub fn merge(kept: &mut Vec<FavoriteGif>, incoming: Vec<FavoriteGif>) -> usize {
-    let mut order = kept.iter().map(|favorite| favorite.order).max().unwrap_or(0);
+    let mut order = kept
+        .iter()
+        .map(|favorite| favorite.order)
+        .max()
+        .unwrap_or(0);
     let mut added = 0;
     for mut favorite in incoming {
         let known = kept.iter().any(|have| have.url == favorite.url);
@@ -51,7 +55,10 @@ mod tests {
             ],
         );
         assert_eq!(added, 2);
-        let names: Vec<_> = kept.iter().map(|favorite| (&*favorite.url, favorite.order)).collect();
+        let names: Vec<_> = kept
+            .iter()
+            .map(|favorite| (&*favorite.url, favorite.order))
+            .collect();
         assert_eq!(
             names,
             [

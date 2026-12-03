@@ -28,8 +28,11 @@ const UPSIDE_DOWN: &str = " ¡\"#$%℘,)(*+'-˙/0ƖᄅƐㄣϛ9ㄥ86:;>=<¿@∀q�
 const LEET: &str = " !\"#$%&'()*+,-./0123456789:;<=>?@48CD3FG#IJK1MN0PQЯ57UVWXY2[\\]^_`48cd3fg#ijk1mn0pqЯ57uvwxy2{|}";
 const THICK: &str = "　!\"#$%&'()*+,-./0123456789:;<=>?@卂乃匚刀乇下厶卄工丁长乚从ん口尸㔿尺丂丅凵リ山乂丫乙[\\]^_`卂乃匚刀乇下厶卄工丁长乚从ん口尸㔿尺丂丅凵リ山乂丫乙{|}";
 
+/// A style's marks and what it makes of the words between them.
+type Wrapper = (&'static str, fn(&str) -> String);
+
 /// The marks and what each makes of the words between them.
-const WRAPPERS: [(&str, fn(&str) -> String); 10] = [
+const WRAPPERS: [Wrapper; 10] = [
     ("^^", superscript),
     ("%%", small_caps),
     ("##", fullwidth),
@@ -78,9 +81,8 @@ fn restyle(text: &str) -> String {
         {
             done.push_str(marks);
             rest = &rest[1 + marks.len()..];
-        } else if let Some((marks, style)) = WRAPPERS
-            .iter()
-            .find(|(marks, _)| rest.starts_with(marks))
+        } else if let Some((marks, style)) =
+            WRAPPERS.iter().find(|(marks, _)| rest.starts_with(marks))
             && let Some(inner) = between(&rest[marks.len()..], marks)
         {
             done.push_str(&style(inner));
