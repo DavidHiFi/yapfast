@@ -440,7 +440,8 @@ fn field_event(app: &mut App, which: Writing, event: field::Event) -> Task<Messa
                 app.client.dispatch(Action::CancelEdit);
                 return Task::batch([app.sync(), operation::focus(COMPOSER)]);
             }
-            app.escape()
+            let server = app.modifiers.shift();
+            app.escape_or_mark_read(server)
         }
         field::Event::Emoji => match which {
             Writing::Draft => crate::picker::open_picker(app, Target::Composer, Tab::Emoji),

@@ -521,7 +521,7 @@ impl App {
             return iced::clipboard::write(copied);
         }
         if named == Some(key::Named::Escape) {
-            return self.escape();
+            return self.escape_or_mark_read(modifiers.shift());
         }
         crate::composer::type_anywhere(self, &key, modifiers, typed)
     }
@@ -593,6 +593,24 @@ impl App {
             Some(layer) => self.shut(layer),
             None => Task::none(),
         }
+    }
+
+    /// Escape in the chat: the first open thing it closes, or with nothing
+    /// open the conversation marked read, and with Shift its whole server,
+    /// as Discord's Escape and Shift+Escape do.
+    pub fn escape_or_mark_read(&mut self, server: bool) -> Task<Message> {
+        if self.layers().any(Layer::closes_on_escape) {
+            return self.escape();
+        }
+        let Some(room) = self.client.state().selected.clone() else {
+            return Task::none();
+        };
+        let place = match server.then(|| crate::window_bar::server_of(&room)) {
+            Some(Some(server)) => server,
+            _ => room,
+        };
+        self.client.dispatch(Action::MarkRead(place));
+        self.sync()
     }
 
     /// Closes `layer` as Escape does.

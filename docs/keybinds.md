@@ -37,8 +37,10 @@ The list also includes the existing quick switcher (Ctrl+K), search
 (Ctrl+F and Ctrl+Shift+F), history (Alt+Left/Right), GIF picker
 (Ctrl+G in the composer), typing to focus the composer, and message
 navigation. Alt+Up in the composer still enters the messages; P pins or
-unpins the focused message when permitted. Channel navigation, keyboard
-drag and drop, and speech shortcuts are not provided by these bindings.
+unpins the focused message when permitted. Escape, with nothing open for
+it to close, marks the open conversation read, and Shift+Escape its whole
+server, as in Discord. Channel navigation, keyboard drag and drop, and
+speech shortcuts are not provided by these bindings.
 
 ## In settings
 
