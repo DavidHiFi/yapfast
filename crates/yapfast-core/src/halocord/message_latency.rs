@@ -216,8 +216,8 @@ mod tests {
         assert_eq!(late(65_000, 2, true), Some(Late::By(65_000)));
         assert_eq!(late(-5_000, 2, true), Some(Late::Ahead(5_000)));
         assert_eq!(late(4_000, 5, true), None);
-        // Old Android clients stamp about 17 days behind.
-        assert_eq!(late(KOTLIN_DELAY_MS + 1_000, 2, true), None);
+        // Old Android clients stamp about 17 days ahead.
+        assert_eq!(late(-KOTLIN_DELAY_MS + 1_000, 2, false), None);
         assert_eq!(late(-KOTLIN_DELAY_MS, 2, true), Some(Late::OldAndroid));
         assert_eq!(
             late(-KOTLIN_DELAY_MS + 3_000, 2, false),
