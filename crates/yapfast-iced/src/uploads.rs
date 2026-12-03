@@ -316,7 +316,7 @@ fn dropped(app: &mut App) -> Task<Message> {
     if let Some(refusal) = refusal {
         // HaloCord's Big file upload (docs/halocord.md): the ones over the
         // room's limit go to the file host instead of the refusal.
-        if let Some(task) = crate::halocord::stage_over_limit(app, paths.clone()) {
+        if let Some(task) = crate::halocord::stage_over_limit(app, paths) {
             return Task::batch([task, crate::composer::refocus(app)]);
         }
         app.uploads.drop.refusal = Some((refusal.title().to_owned(), refusal.help()));
