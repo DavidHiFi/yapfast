@@ -768,6 +768,15 @@ impl Tracker {
                 };
                 self.voice_start(id, start_time(&data["voice_start_time"]))
             }
+            Event::VoiceChannelStatusUpdate => {
+                let (Some(guild), Some(id)) = (data["guild_id"].as_str(), data["id"].as_str())
+                else {
+                    return false;
+                };
+                self.server_mut(guild).is_some_and(|server| {
+                    server.set_voice_status(id, crate::ready::voice_status(&data["status"]))
+                })
+            }
             // The answer to op 43, which lists each of the server's voice
             // channels, with a start time only while one is busy.
             // The answer is whole: a voice channel of the server it gives no
@@ -801,6 +810,28 @@ impl Tracker {
                 }
                 for (channel, started) in given {
                     changed |= self.voice_start(channel, Some(started));
+                }
+                // Each channel's status, which it gives with or without one.
+                if let Some(server) = data["guild_id"]
+                    .as_str()
+                    .and_then(|guild| self.servers.iter().position(|server| server.id == guild))
+                {
+                    for channel in data["channels"].as_array().into_iter().flatten() {
+                        if let Some(id) = channel["id"].as_str()
+                            && channel.get("status").is_some()
+                        {
+                            let status = crate::ready::voice_status(&channel["status"]);
+                            let known = &self.servers[server];
+                            if known
+                                .voice_channels
+                                .iter()
+                                .any(|known| known.id == id && known.status != status)
+                            {
+                                changed |= Arc::make_mut(&mut self.servers[server])
+                                    .set_voice_status(id, status);
+                            }
+                        }
+                    }
                 }
                 changed
             }
@@ -2376,6 +2407,61 @@ mod tests {
             &json!({"guild_id": "10", "voice_states": [{"user_id": "3", "channel_id": "11"}]}),
         );
         assert_eq!(in_lounge(&mut tracker), ["3"], "the list replaced them");
+    }
+
+    #[test]
+    fn keeps_each_voice_channels_status_through_its_updates() {
+        let ready = json!({
+            "user": {"id": "1"},
+            "guilds": [{"id": "10", "properties": {"name": "Test"}, "channels": [
+                {"id": "11", "name": "Lounge", "type": 2, "position": 0, "status": "Movie night"},
+                {"id": "12", "name": "Games", "type": 2, "position": 1},
+            ]}],
+        });
+        let mut tracker = Tracker::from_ready("1".into(), &ready, Default::default());
+        let status = |tracker: &Tracker, id: &str| {
+            tracker.servers[0]
+                .voice_channels
+                .iter()
+                .find(|channel| channel.id == id)
+                .and_then(|channel| channel.status.as_deref().map(str::to_owned))
+        };
+        assert_eq!(status(&tracker, "11").as_deref(), Some("Movie night"));
+        assert_eq!(status(&tracker, "12"), None);
+
+        assert!(tracker.apply(
+            &Event::VoiceChannelStatusUpdate,
+            &json!({"id": "12", "guild_id": "10", "status": "Ranked :fire:"}),
+        ));
+        assert_eq!(status(&tracker, "12").as_deref(), Some("Ranked :fire:"));
+        assert!(
+            !tracker.apply(
+                &Event::VoiceChannelStatusUpdate,
+                &json!({"id": "12", "guild_id": "10", "status": "Ranked :fire:"}),
+            ),
+            "the same status changes nothing"
+        );
+        // A rename keeps it, as CHANNEL_UPDATE carries no status.
+        assert!(tracker.apply(
+            &Event::ChannelUpdate,
+            &json!({"id": "12", "guild_id": "10", "name": "Games 2", "type": 2, "position": 1}),
+        ));
+        assert_eq!(status(&tracker, "12").as_deref(), Some("Ranked :fire:"));
+        // CHANNEL_INFO gives each channel's, cleared ones as null.
+        assert!(tracker.apply(
+            &Event::ChannelInfo,
+            &json!({"guild_id": "10", "channels": [
+                {"id": "11", "status": null},
+                {"id": "12", "status": "Ranked"},
+            ]}),
+        ));
+        assert_eq!(status(&tracker, "11"), None);
+        assert_eq!(status(&tracker, "12").as_deref(), Some("Ranked"));
+        assert!(tracker.apply(
+            &Event::VoiceChannelStatusUpdate,
+            &json!({"id": "12", "guild_id": "10", "status": ""}),
+        ));
+        assert_eq!(status(&tracker, "12"), None, "an empty one clears it");
     }
 
     #[test]

@@ -129,8 +129,8 @@ pub fn open_person_menu(
 }
 
 /// Whether each of the voice rows someone's menu offers is ticked, in the
-/// voice channel their menu is in: muted or their soundboard muted for
-/// this account, this account's own mute and deafen, and the server's
+/// voice channel their menu is in: muted, their soundboard muted or their
+/// camera disabled for this account, this account's own mute and deafen, and the server's
 /// mute and deafen of them.
 fn voice_ticks(
     core: &yapfast_core::application::Application,
@@ -148,6 +148,7 @@ fn voice_ticks(
     move |choice| match choice {
         MenuChoice::LocalMute => Some(yapfast_core::volume::muted(&user)),
         MenuChoice::SoundboardMute => Some(yapfast_core::volume::soundboard_muted(&user)),
+        MenuChoice::DisableVideo => Some(yapfast_core::volume::video_disabled(&user)),
         MenuChoice::SelfMute => Some(muted),
         MenuChoice::SelfDeafen => Some(deafened),
         MenuChoice::ServerMute => Some(server_muted),
@@ -621,6 +622,7 @@ fn voice_row(choice: MenuChoice) -> bool {
         choice,
         MenuChoice::LocalMute
             | MenuChoice::SoundboardMute
+            | MenuChoice::DisableVideo
             | MenuChoice::SelfMute
             | MenuChoice::SelfDeafen
             | MenuChoice::ServerMute

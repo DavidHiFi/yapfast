@@ -1023,3 +1023,89 @@ fn a_video_call_joins_then_turns_the_camera_on_once_connected_and_forgets_a_fail
     }));
     assert!(app.state.pending_camera.is_none());
 }
+
+/// In a DM's call, someone else's menu mutes them here and, while their
+/// camera is on or once it's disabled, offers Discord's Disable Video; a
+/// Discord DM's adds their profile, soundboard and ID. One's own has none.
+#[test]
+fn a_dm_calls_menu_mutes_someone_and_disables_their_camera() {
+    use crate::application::MenuChoice::*;
+    let mut app = connected();
+    let room = "discord:@me:7303";
+    let mut bob = in_call("7303001", false, false);
+    let me = in_call("7303000", true, false);
+    app.state.voice.phase = Phase::Connected;
+    app.state.voice.room = Some(room.into());
+    app.state.voice.participants = vec![me, bob.clone()];
+    assert_eq!(
+        app.voice_person_choices(room, "7303001"),
+        [Profile, LocalMute, SoundboardMute, CopyId]
+    );
+    assert!(app.voice_person_choices(room, "7303000").is_empty());
+    bob.video = Some(crate::picture::Feed::new());
+    app.state.voice.participants[1] = bob.clone();
+    assert_eq!(
+        app.voice_person_choices(room, "7303001"),
+        [Profile, LocalMute, SoundboardMute, DisableVideo, CopyId]
+    );
+    // Disabled, it stays to turn back on after the camera goes off.
+    crate::volume::disable_video("7303001", true);
+    bob.video = None;
+    app.state.voice.participants[1] = bob;
+    assert!(
+        app.voice_person_choices(room, "7303001")
+            .contains(&DisableVideo)
+    );
+    crate::volume::disable_video("7303001", false);
+    assert!(
+        !app.voice_person_choices(room, "7303001")
+            .contains(&DisableVideo)
+    );
+    // Not in this account's call: nothing.
+    assert!(
+        app.voice_person_choices("discord:@me:9", "7303001")
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_full_voice_channel_takes_nobody_more_unless_they_may_move_members() {
+    let mut app = connected();
+    app.state.discord_online = true;
+    let id = "discord:10:7304";
+    let mut room = preview_room(id, "Small room", false, 0);
+    room.voice = true;
+    room.mark.user_limit = 2;
+    let someone = |id: &str| chat::VoicePerson {
+        id: id.into(),
+        name: id.into(),
+        ..Default::default()
+    };
+    room.people = vec![someone("7304001")];
+    app.state.rooms.push(Arc::new(room));
+    let set = |app: &mut Application, change: &dyn Fn(&mut chat::ChatRoom)| {
+        let at = app
+            .state
+            .rooms
+            .iter()
+            .position(|room| room.id == id)
+            .unwrap();
+        change(Arc::make_mut(&mut app.state.rooms[at]));
+    };
+    assert!(app.state.can_join_voice(id), "one of two places is free");
+
+    set(&mut app, &|room| room.people.push(someone("7304002")));
+    assert!(!app.state.can_join_voice(id), "the channel is full");
+    let effects = app.dispatch(Action::RequestJoinVoice(id.into()));
+    assert!(!effects.iter().any(|effect| matches!(
+        effect, Effect::Backend(Command::Voice(voice::Command::Join(room))) if room == id
+    )));
+
+    set(&mut app, &|room| room.mark.joins_full = true);
+    assert!(app.state.can_join_voice(id), "moving members lets them in");
+    set(&mut app, &|room| {
+        room.mark.joins_full = false;
+        room.mark.user_limit = 0;
+    });
+    assert!(app.state.can_join_voice(id), "no limit, no cap");
+}

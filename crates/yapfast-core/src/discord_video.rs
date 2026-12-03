@@ -210,6 +210,7 @@ impl Watching {
 fn wants(feeds: &HashMap<u64, Feed>, others: usize) -> HashMap<u64, (u8, u32)> {
     feeds
         .iter()
+        .filter(|&(user, _)| !crate::volume::video_disabled(&user.to_string()))
         .filter_map(|(&user, feed)| {
             let (width, height) = feed.shown_at()?;
             let pixels = width * height;
@@ -363,6 +364,24 @@ mod tests {
             40,
             "one camera goes by its tile, in focus too"
         );
+    }
+
+    /// A camera disabled here isn't asked for, even with its tile in
+    /// sight, so the call stops sending it; enabled again, it is.
+    #[test]
+    fn a_disabled_camera_is_not_asked_for() {
+        let shown = Feed::new();
+        shown.show_at(Some((640, 360)));
+        let hidden = Feed::new();
+        hidden.show_at(Some((640, 360)));
+        let user = 7_303_000_000_000_001;
+        let feeds = HashMap::from([(1, shown), (user, hidden)]);
+        assert_eq!(wants(&feeds, 2).len(), 2);
+        crate::volume::disable_video(&user.to_string(), true);
+        let asked = wants(&feeds, 2);
+        assert!(asked.contains_key(&1) && !asked.contains_key(&user));
+        crate::volume::disable_video(&user.to_string(), false);
+        assert!(wants(&feeds, 2).contains_key(&user));
     }
 
     /// A phone's camera, turned upright in its tile, is asked for by the

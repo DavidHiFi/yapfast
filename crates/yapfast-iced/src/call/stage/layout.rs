@@ -18,6 +18,16 @@ pub(super) const WIDEST: f32 = 420.0;
 /// before it scrolls instead: a name, its mute and its avatar still read.
 pub(super) const FITS: f32 = 120.0;
 
+/// Someone's camera as the stage shows it: none while this account has
+/// disabled it, as Discord's Disable Video does, so their tile shows
+/// their picture instead.
+pub fn camera(person: &Participant) -> Option<&yapfast_core::picture::Feed> {
+    person
+        .video
+        .as_ref()
+        .filter(|_| person.local || !yapfast_core::volume::video_disabled(&person.person))
+}
+
 /// The corner picture's size.
 pub const CORNER: Size = Size::new(320.0, 180.0);
 
@@ -71,7 +81,7 @@ impl<'a> Stage<'a> {
         self.participants
             .iter()
             .enumerate()
-            .filter(|(_, person)| person.streaming && person.video.is_some() && !person.local)
+            .filter(|(_, person)| person.streaming && camera(person).is_some() && !person.local)
             .map(|(index, _)| index)
     }
 
@@ -124,7 +134,7 @@ impl<'a> Stage<'a> {
         }
         let person = self.participants.get(slot - before)?;
         let id = person.id.clone();
-        Some(if person.video.is_some() || !person.streaming {
+        Some(if camera(person).is_some() || !person.streaming {
             Focus::Person(id)
         } else if person.local {
             if self.sharing {
@@ -145,7 +155,7 @@ impl<'a> Stage<'a> {
             Some(Focus::Stream(id)) if watching == Some(id.as_str()) => return Pip::Watched,
             Some(Focus::Person(id)) => {
                 if let Some(person) = self.index(id)
-                    && self.participants[person].video.is_some()
+                    && camera(&self.participants[person]).is_some()
                 {
                     return Pip::Camera(person);
                 }
@@ -159,7 +169,7 @@ impl<'a> Stage<'a> {
         } else {
             self.participants
                 .iter()
-                .position(|person| !person.local && person.video.is_some())
+                .position(|person| !person.local && camera(person).is_some())
                 .map_or(Pip::None, Pip::Camera)
         }
     }

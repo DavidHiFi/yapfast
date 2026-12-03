@@ -7,7 +7,7 @@
 
 use crate::widgets::scroll_view;
 use iced::{
-    Alignment, Color, Element, Length, Padding, Rectangle, Size,
+    Alignment, Color, Element, Length, Padding, Point, Rectangle, Size,
     widget::{Space, button, column, container, mouse_area, pin, row, stack, text},
 };
 use yapfast_core::voice::{self, SharePhase};
@@ -26,7 +26,7 @@ use crate::{
 
 mod layout;
 pub use layout::{
-    CORNER, Focus, Pip, Slot, Stage, share_status, shown_at, speaking, status, tiles,
+    CORNER, Focus, Pip, Slot, Stage, camera, share_status, shown_at, speaking, status, tiles,
 };
 
 /// The room a voice channel's stage leaves for the line over it and the
@@ -132,14 +132,40 @@ fn stage_in(app: &App, size: Size) -> (Vec<Slot>, Option<usize>, Vec<Rectangle>,
     let slots = stage.slots();
     let focused = app.call.focus.as_ref().and_then(|focus| stage.slot(focus));
     let full = full_shown(app);
-    let (tiles, content) = tiles(
-        slots.len(),
-        focused,
+    // Those left out take no room, as the strip's do when hidden.
+    let shown: Vec<usize> = (0..slots.len())
+        .filter(|&place| {
+            !(app.layout.voice.hide_non_video
+                && video_shows(voice)
+                && focused != Some(place)
+                && matches!(slots[place], Slot::Person(index)
+                    if !has_video(&voice.participants[index])))
+        })
+        .collect();
+    let (fitted, content) = tiles(
+        shown.len(),
+        focused.and_then(|focused| shown.iter().position(|&place| place == focused)),
         size,
         full,
         !full && crate::call::members_hidden(app),
     );
+    let mut tiles = vec![Rectangle::new(Point::new(0.0, size.height), Size::ZERO); slots.len()];
+    for (tile, &place) in fitted.into_iter().zip(&shown) {
+        tiles[place] = tile;
+    }
     (slots, focused, tiles, content)
+}
+
+/// Whether someone's tile has video: their camera, as shown here, or
+/// their stream.
+fn has_video(person: &voice::Participant) -> bool {
+    camera(person).is_some() || person.streaming
+}
+
+/// Whether anyone's video shows in the call, this account's shared screen
+/// too.
+pub fn video_shows(voice: &voice::State) -> bool {
+    voice.sharing.is_some() || voice.participants.iter().any(has_video)
 }
 
 /// What the corner picture shows while the call is off screen.
@@ -225,6 +251,12 @@ pub fn place_videos(app: &mut App) {
         let Some(feed) = &person.video else {
             continue;
         };
+        // A camera disabled here isn't shown, so isn't asked for.
+        if layout::camera(person).is_none() {
+            feed.show_at(None);
+            feed.show_large(false);
+            continue;
+        }
         let in_corner = corner == Pip::Camera(index);
         let at = if in_corner {
             Some(corner_pixels)
@@ -767,12 +799,10 @@ fn stage_tile(
             // Someone who shares without a camera shows the stream in
             // their tile, once it's watched; until then a click watches
             // it.
-            let streams_here = person.streaming && !person.local && person.video.is_none();
+            let streams_here =
+                person.streaming && !person.local && layout::camera(person).is_none();
             let watched = streams_here && watch_user == Some(person.id.as_str());
-            let filmed = person
-                .video
-                .as_ref()
-                .and_then(|_| frame(app, &person.id, corners));
+            let filmed = layout::camera(person).and_then(|_| frame(app, &person.id, corners));
             let (content, ground) = if let Some(filmed) = filmed {
                 (filmed, Color::BLACK)
             } else if watched {
@@ -824,7 +854,7 @@ fn stage_tile(
             let note =
                 (!matches!(said, "Muted" | "Deafened" | "Speaking" | "Listening")).then_some(said);
             // A stream with a tile of its own is LIVE there.
-            let live = person.streaming && (person.local || person.video.is_none());
+            let live = person.streaming && (person.local || layout::camera(person).is_none());
             let mut tile = Tile::new(size, content, Some(ground))
                 .ring(speaking(person).then_some(theme.live))
                 .chip(tile::chip_in(

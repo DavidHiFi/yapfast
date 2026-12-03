@@ -22,6 +22,9 @@ use crate::{
 
 use super::{DM_ROW, GAP, HEADING, PERSON, ROW, link_height};
 
+/// The line a voice channel's status adds under its name.
+pub(super) const VOICE_STATUS: f32 = 16.0;
+
 /// A conversation's row.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Room {
@@ -69,6 +72,11 @@ pub struct Room {
     /// Who is in a voice channel, and since when (Unix seconds).
     pub people: Vec<VoicePerson>,
     pub started: Option<u64>,
+    /// How many a voice channel holds, which its row shows beside how many
+    /// are in it; 0 for no limit.
+    pub limit: u16,
+    /// A voice channel's status, on a line under its name.
+    pub voice_status: Option<Arc<str>>,
     /// A voice channel with a chat of its own, which a button opens.
     pub chat: bool,
     /// A Discord DM's close button on its row, by its label: Close DM, or
@@ -84,6 +92,11 @@ impl Room {
             return DM_ROW;
         }
         theme.spacing().channel_row_height.unwrap_or(ROW)
+            + if self.voice_status.is_some() {
+                VOICE_STATUS
+            } else {
+                0.0
+            }
     }
 }
 
@@ -611,6 +624,16 @@ fn room_row(
             Vec::new()
         },
         started: room.voice_started.filter(|_| room.voice && !room.direct),
+        limit: if room.voice && !room.direct {
+            room.mark.user_limit
+        } else {
+            0
+        },
+        voice_status: room
+            .mark
+            .status
+            .clone()
+            .filter(|_| room.voice && !room.direct),
         chat: !room.direct && room.voice_chat(),
         close: (room.direct && room.network == Network::Discord).then_some(
             if room.person.is_some() {

@@ -211,8 +211,9 @@ pub enum Reacts {
 }
 
 /// What a Discord channel's icon shows besides its being text, voice, a
-/// forum or a thread, as Discord's client draws it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+/// forum or a thread, as Discord's client draws it, and what a voice
+/// channel's row adds: its limit and its status.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ChannelMark {
     pub kind: MarkKind,
     /// @everyone may not see it, or may not connect to a voice channel,
@@ -220,6 +221,22 @@ pub struct ChannelMark {
     pub private: bool,
     /// Age-restricted, which a warning sign on the icon shows.
     pub age_restricted: bool,
+    /// How many people a voice channel holds, which its row shows beside
+    /// how many are in it; 0 for no limit.
+    pub user_limit: u16,
+    /// This account may join the voice channel when it's full, as those who
+    /// may move members can.
+    pub joins_full: bool,
+    /// A voice channel's status, the line its members set under its name.
+    pub status: Option<Arc<str>>,
+}
+
+impl ChannelMark {
+    /// A voice channel holding as many as its limit lets in, which this
+    /// account may not join.
+    pub fn full_for_me(&self, people: usize) -> bool {
+        self.user_limit > 0 && people >= usize::from(self.user_limit) && !self.joins_full
+    }
 }
 
 /// The kinds of Discord channel with an icon of their own.
