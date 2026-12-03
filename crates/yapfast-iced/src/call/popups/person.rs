@@ -157,11 +157,7 @@ pub(in crate::call) fn open_voice_menu(
         let soloed = crate::halocord::soloed(&person);
         let mut row = crate::menus::MenuRow::new(
             MenuAct::Plugin,
-            if soloed {
-                "Stop soloing"
-            } else {
-                "Solo audio"
-            },
+            if soloed { "Stop soloing" } else { "Solo audio" },
             crate::pictures::Icon::Volume,
         );
         row.separated = true;

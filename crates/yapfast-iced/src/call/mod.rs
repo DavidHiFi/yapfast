@@ -517,7 +517,12 @@ pub(crate) fn play(app: &App, sound: Sound) {
     if matches!(sound, Sound::Message | Sound::Mention) {
         gain *= crate::halocord::notification_gain(&app.layout.halocord);
     }
-    yapfast_core::sounds::play(app.layout.voice.sound_set, sound, gain, voice.speaker.as_deref());
+    yapfast_core::sounds::play(
+        app.layout.voice.sound_set,
+        sound,
+        gain,
+        voice.speaker.as_deref(),
+    );
 }
 
 /// Out of a call, the account's toggles mute or deafen the next one, or

@@ -38,16 +38,16 @@ pub mod last_active;
 pub mod relationship_notifier;
 pub mod watch_user;
 // own3
+pub mod auto_cam_off;
 pub mod guard_notices;
 pub mod last_call;
 pub mod mic_guard;
 pub mod stereo_guard;
 pub mod voice_state_fix;
-pub mod auto_cam_off;
 // port3
 pub mod better_blocked_users;
-pub mod direct_message_opener;
 pub mod dead_members;
+pub mod direct_message_opener;
 pub mod message_fetch_timer;
 pub mod message_latency;
 pub mod more_user_tags;

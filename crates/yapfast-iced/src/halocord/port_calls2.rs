@@ -336,8 +336,7 @@ pub fn anti_move(app: &mut App) {
             return None;
         }
         room.clone()
-    })()
-    else {
+    })() else {
         return;
     };
     if mine == protected {
@@ -418,8 +417,10 @@ pub fn rows(app: &App, user: &str) -> Vec<MenuRow> {
     {
         return Vec::new();
     }
-    vec![MenuRow::new(MenuAct::Plugin, "Cancel friend request", Icon::UserX)
-        .key(format!("{}/cancel", id::CANCEL_FRIEND_REQUEST))]
+    vec![
+        MenuRow::new(MenuAct::Plugin, "Cancel friend request", Icon::UserX)
+            .key(format!("{}/cancel", id::CANCEL_FRIEND_REQUEST)),
+    ]
 }
 
 /// Whether `key` is one of this file's person-menu rows.
@@ -435,7 +436,8 @@ pub fn owns(key: &str) -> bool {
 /// What a pick of one of this file's person-menu rows does.
 pub fn pick(app: &mut App, key: &str, user: &str) -> Option<Task<Message>> {
     if key == format!("{}/cancel", id::CANCEL_FRIEND_REQUEST) {
-        app.client.dispatch(Action::RemoveFriendRequest(user.to_owned()));
+        app.client
+            .dispatch(Action::RemoveFriendRequest(user.to_owned()));
         app.client
             .dispatch(Action::ShowNotice("Friend request cancelled".to_owned()));
         return Some(app.sync());
@@ -492,7 +494,10 @@ pub fn seen_note<'a>(
     };
     // Their last message in the room: seen means it came after this one.
     let theirs = state.messages.iter().rposition(|one| one.author == other);
-    let mine = state.messages.iter().position(|one| one.item == message.item);
+    let mine = state
+        .messages
+        .iter()
+        .position(|one| one.item == message.item);
     let seen = matches!((mine, theirs), (Some(mine), Some(theirs)) if theirs > mine);
     if !seen {
         return content;
@@ -624,8 +629,7 @@ pub fn solo_audio(app: &mut App) {
         }
         return;
     }
-    let Some(target) = SOLO_TARGET.lock().ok().and_then(|target| target.clone())
-    else {
+    let Some(target) = SOLO_TARGET.lock().ok().and_then(|target| target.clone()) else {
         return;
     };
     let background = kept.value(&SOLO_AUDIO, &SOLO_AUDIO.settings[0]);
@@ -702,9 +706,7 @@ pub fn random_settle(app: &mut App) {
     }
     if deafen {
         app.client
-            .dispatch(Action::Voice(yapfast_core::voice::Command::Deafen(
-                true,
-            )));
+            .dispatch(Action::Voice(yapfast_core::voice::Command::Deafen(true)));
     }
 }
 
@@ -788,9 +790,9 @@ pub fn stage_over_limit(app: &mut App, paths: Vec<PathBuf>) -> Option<Task<Messa
     if limit == 0 {
         return None;
     }
-    let (small, big): (Vec<_>, Vec<_>) = paths.into_iter().partition(|path| {
-        std::fs::metadata(path).is_ok_and(|metadata| metadata.len() <= limit)
-    });
+    let (small, big): (Vec<_>, Vec<_>) = paths
+        .into_iter()
+        .partition(|path| std::fs::metadata(path).is_ok_and(|metadata| metadata.len() <= limit));
     if big.is_empty() {
         return None;
     }
@@ -843,10 +845,8 @@ async fn upload(path: PathBuf, endpoint: &str, litter: bool) -> Result<String, S
     );
     if litter {
         body.extend_from_slice(
-            format!(
-                "--{boundary}\r\nContent-Disposition: form-data; name=\"time\"\r\n\r\n72h\r\n"
-            )
-            .as_bytes(),
+            format!("--{boundary}\r\nContent-Disposition: form-data; name=\"time\"\r\n\r\n72h\r\n")
+                .as_bytes(),
         );
     }
     body.extend_from_slice(
@@ -902,8 +902,9 @@ fn uploaded(app: &mut App, path: &PathBuf, answer: &Result<String, String>) -> T
                 format!("{draft}\n{link}")
             };
             app.client.dispatch(Action::SetDraft(body));
-            app.client
-                .dispatch(Action::ShowNotice(format!("{name} is on the host; its link is in the message box")));
+            app.client.dispatch(Action::ShowNotice(format!(
+                "{name} is on the host; its link is in the message box"
+            )));
         }
         Err(error) => {
             app.client.dispatch(Action::ShowNotice(format!(
