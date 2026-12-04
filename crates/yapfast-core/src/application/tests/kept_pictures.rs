@@ -412,7 +412,10 @@ fn voice_channel_people_keep_their_server_tag_badges() {
             picture: Arc::new(Picture::default()),
         });
     }
-    assert!(app.state.pictures.contains_key(badge), "the tag badge stays");
+    assert!(
+        app.state.pictures.contains_key(badge),
+        "the tag badge stays"
+    );
 }
 
 #[test]
