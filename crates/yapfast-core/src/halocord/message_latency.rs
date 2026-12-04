@@ -103,11 +103,12 @@ pub fn late(gap_ms: i64, threshold_s: u32, kotlin: bool) -> Option<Late> {
         android = kotlin;
         gap += KOTLIN_DELAY_MS;
     }
+    // Round to whole seconds after the Kotlin stamp comes off, so a message
+    // 3 s past it says 3 s late, not 2.928 s rounded to 2.
+    let gap = (gap as f64 / 1000.0).round() as i64 * 1000;
     if android {
         return Some(Late::OldAndroid);
     }
-    // To the second, after the old Android offset, which isn't a whole one.
-    let gap = (gap as f64 / 1000.0).round() as i64 * 1000;
     if gap.abs() < i64::from(threshold_s.max(1)) * 1000 {
         return None;
     }
@@ -218,7 +219,14 @@ mod tests {
         assert_eq!(late(65_000, 2, true), Some(Late::By(65_000)));
         assert_eq!(late(-5_000, 2, true), Some(Late::Ahead(5_000)));
         assert_eq!(late(4_000, 5, true), None);
-        // Old Android clients stamp about 17 days ahead.
+        // Old Android clients stamp about 17 days behind; a gap that big the
+        // other way is only late.
+        assert_eq!(
+            late(KOTLIN_DELAY_MS + 1_000, 2, true),
+            Some(Late::By(1_471_230_000))
+        );
+        // Without the Android correction, a stamp about 17 days ahead is
+        // under the threshold.
         assert_eq!(late(-KOTLIN_DELAY_MS + 1_000, 2, false), None);
         assert_eq!(late(-KOTLIN_DELAY_MS, 2, true), Some(Late::OldAndroid));
         assert_eq!(

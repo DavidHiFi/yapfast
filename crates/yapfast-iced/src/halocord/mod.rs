@@ -128,7 +128,9 @@ pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_reques
 #[cfg(test)]
 pub use song_buttons::known as song_buttons_known;
 pub use user_colors::{dm_name_color, load_user_colors, name_color};
-pub use user_tools::{RADAR_FILE, popover_rows, recall_radar, stop_mic_test_in_call};
+pub use user_tools::{popover_rows, recall_radar, stop_mic_test_in_call};
+#[cfg(test)]
+pub use user_tools::RADAR_FILE;
 pub use voice::{follow_majority, in_voice_mark, unmute_mark, voice_count};
 pub use voice_messages::subscription as voice_subscription;
 #[cfg(test)]

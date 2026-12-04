@@ -129,6 +129,9 @@ whole list to carry across.
   focus), what Windows says about its effects (transparency effects, battery
   saver), and the accent policy's acrylic blur that keeps blurring behind another
   window.
+- `playback.rs` and `uploads.rs` in the window crate: where Voice
+  download's Save button sits on a voice message's player (`voice_save`), and where Big file
+  upload takes the too-large files as they are picked, pasted or dropped (`stage_over_limit`).
 - `crates/yapfast-iced/src/settings/pages/mochacord.rs`: MochaCord's options, drawn in the dialog the Themes page opens.
 - `crates/yapfast-iced/src/halocord/theme_files.rs`: Appearance's Save to file and
   Load from file (a theme as the JSON `layout.json` keeps it in).
