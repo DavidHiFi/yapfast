@@ -64,7 +64,7 @@ pub(super) const VOICE_DOWNLOAD: Plugin = Plugin {
 pub(super) const DM_READ_RECEIPT: Plugin = Plugin {
     id: id::DM_READ_RECEIPT,
     name: "DM read receipt",
-    about: "Under your messages in a direct chat, a small Seen note shows once the person you're talking with has written after them — with \"typing...\" while they do. Discord never says when a DM was read, so this works it out from what they do.",
+    about: "Under your messages in a direct chat, a small Seen note shows once the person you're talking with has written after them — with \"typing...\" while they do. Discord never says when a DM was read, so this reads between the lines.",
     on_at_first: false,
     settings: &[],
     apply: |_, _| {},
