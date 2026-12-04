@@ -97,12 +97,15 @@ pub enum Late {
 /// How late a message with this gap (Discord's time less the sender's) was,
 /// in whole seconds, if it's at least `threshold_s`.
 pub fn late(gap_ms: i64, threshold_s: u32, kotlin: bool) -> Option<Late> {
-    let mut gap = (gap_ms as f64 / 1000.0).round() as i64 * 1000;
+    let mut gap = gap_ms;
     let mut android = false;
     if -gap >= KOTLIN_DELAY_MS - DAY_MS {
         android = kotlin;
         gap += KOTLIN_DELAY_MS;
     }
+    // Round to whole seconds after the Kotlin stamp comes off, so a message
+    // 3 s past it says 3 s late, not 2.928 s rounded to 2.
+    let gap = (gap as f64 / 1000.0).round() as i64 * 1000;
     if android {
         return Some(Late::OldAndroid);
     }
