@@ -1009,7 +1009,7 @@ fn server_rooms(
                 ),
                 parent: None,
                 forum: false,
-                mark: mark(server, channel),
+                mark: mark(server, channel, me),
                 unlisted: false,
                 tag: None,
                 official: false,
@@ -1065,7 +1065,7 @@ fn server_rooms(
                 ),
                 parent: None,
                 forum: channel.forum.is_some(),
-                mark: mark(server, channel),
+                mark: mark(server, channel, me),
                 unlisted: unlisted(channel),
                 tag: None,
                 official: false,
@@ -1160,9 +1160,14 @@ fn reacts(server: &MarkedServer, channel: &yapfast_discord::ready::Channel, me: 
 
 /// What a server channel's icon shows besides, as Discord's client marks
 /// it: the rules channel above all, then its kind, and whether @everyone is
-/// kept out of it or it's age-restricted.
+/// kept out of it or it's age-restricted; and a voice channel's limit, which
+/// `me` may join past if they may move members.
 #[cfg(feature = "discord")]
-fn mark(server: &MarkedServer, channel: &yapfast_discord::ready::Channel) -> chat::ChannelMark {
+fn mark(
+    server: &MarkedServer,
+    channel: &yapfast_discord::ready::Channel,
+    me: &str,
+) -> chat::ChannelMark {
     use chat::MarkKind;
     chat::ChannelMark {
         kind: if server.rules_channel.as_deref() == Some(channel.id.as_str()) {
@@ -1178,6 +1183,12 @@ fn mark(server: &MarkedServer, channel: &yapfast_discord::ready::Channel) -> cha
         },
         private: server.private(channel),
         age_restricted: channel.nsfw,
+        user_limit: channel.user_limit,
+        joins_full: channel.user_limit > 0
+            && server.channel_permissions(channel, me, &server.marks.roles)
+                & yapfast_discord::ready::permission::MOVE_MEMBERS
+                != 0,
+        status: channel.status.clone(),
     }
 }
 

@@ -287,7 +287,8 @@ impl VoiceMessage {
     fn of(message: &Value) -> Option<Self> {
         use base64::Engine;
         if message["flags"].as_u64().unwrap_or_default() & IS_VOICE_MESSAGE == 0 {
-            return None;
+            // HaloCord's Better audio player: a plain sound plays here too.
+            return crate::halocord::audio_player::of(message);
         }
         let recording = &message["attachments"][0];
         let seconds = recording["duration_secs"].as_f64().unwrap_or_default();
@@ -513,6 +514,10 @@ pub struct Reaction {
     pub emoji: String,
     pub count: usize,
     pub me: bool,
+    /// A super reaction, which Discord shows as its own chip beside the
+    /// normal one with the same emoji, and counts apart.
+    #[serde(default)]
+    pub burst: bool,
 }
 
 impl Message {
@@ -569,15 +574,16 @@ impl Message {
         self.id.parse().unwrap_or_default()
     }
 
-    /// Adds or removes this account's or someone else's reaction. This
+    /// Adds or removes this account's or someone else's reaction, a super
+    /// one when `burst`, which counts apart from the normal one. This
     /// account's reaction counts once: adding it again, or removing it when
     /// it isn't there, changes nothing, as clicks faster than the gateway
     /// can bring such events.
-    pub fn react(&mut self, key: &str, emoji: &str, me: bool, added: bool) {
+    pub fn react(&mut self, key: &str, emoji: &str, burst: bool, me: bool, added: bool) {
         match self
             .reactions
             .iter()
-            .position(|reaction| reaction.key == key)
+            .position(|reaction| reaction.key == key && reaction.burst == burst)
         {
             Some(index) => {
                 let reaction = &mut self.reactions[index];
@@ -600,6 +606,7 @@ impl Message {
                 emoji: emoji.to_owned(),
                 count: 1,
                 me,
+                burst,
             }),
             None => {}
         }
@@ -837,14 +844,37 @@ pub fn parse(value: &Value) -> Option<Message> {
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|reaction| {
-            let (key, emoji) = emoji(&reaction["emoji"])?;
-            Some(Reaction {
-                key,
-                emoji,
-                count: reaction["count"].as_u64().unwrap_or(1) as usize,
-                me: reaction["me"].as_bool().unwrap_or(false),
-            })
+        .flat_map(|reaction| {
+            let Some((key, emoji)) = emoji(&reaction["emoji"]) else {
+                return vec![];
+            };
+            let me = reaction["me"].as_bool().unwrap_or(false);
+            // Discord counts super reactions apart in `count_details`, and
+            // shows them as a chip of their own after the normal one.
+            let details = &reaction["count_details"];
+            let Some(normal) = details["normal"].as_u64() else {
+                let count = reaction["count"].as_u64().unwrap_or(1) as usize;
+                return vec![Reaction {
+                    key,
+                    emoji,
+                    count,
+                    me,
+                    burst: false,
+                }];
+            };
+            let burst = details["burst"].as_u64().unwrap_or_default();
+            let me_burst = reaction["me_burst"].as_bool().unwrap_or(false);
+            [(normal, me, false), (burst, me_burst, true)]
+                .into_iter()
+                .filter(|(count, ..)| *count > 0)
+                .map(|(count, me, burst)| Reaction {
+                    key: key.clone(),
+                    emoji: emoji.clone(),
+                    count: count as usize,
+                    me,
+                    burst,
+                })
+                .collect()
         })
         .collect();
     let mut content = shown["content"].as_str().unwrap_or_default().to_owned();
@@ -1109,13 +1139,17 @@ pub(crate) fn scaled_url(
     if width == 0 || height == 0 {
         return None;
     }
-    let scale = f64::min(
-        1.0,
-        f64::min(
-            max_width as f64 / width as f64,
-            max_height as f64 / height as f64,
-        ),
-    );
+    // HaloCord's Fix images quality can ask for a sharper size.
+    let scale =
+        crate::halocord::image_quality::scale(width, height, max_width).unwrap_or_else(|| {
+            f64::min(
+                1.0,
+                f64::min(
+                    max_width as f64 / width as f64,
+                    max_height as f64 / height as f64,
+                ),
+            )
+        });
     let fit = |side: u64| ((side as f64 * scale).round() as u64).max(1);
     let separator = if url.contains('?') { '&' } else { '?' };
     let gif = attachment["content_type"].as_str() == Some("image/gif")
@@ -1462,6 +1496,10 @@ pub struct Names {
     nicknames: HashMap<(Id, Id), String>,
     /// Members whose server profile is known, with or without a nickname.
     members: HashSet<(Id, Id)>,
+    /// Those Discord said are no longer in a server, by server and user id:
+    /// it told of them leaving, or a lookup of them found no member. Only
+    /// while Yapfast runs; learning them as a member again takes them out.
+    left: HashSet<(Id, Id)>,
     /// Avatar hashes by user id, of those who set one.
     avatars: HashMap<Id, String>,
     /// The server tags of those who wear one, by user id.
@@ -1824,6 +1862,7 @@ impl Names {
             changed(&mut self.joins, key, joined);
         }
         self.members.insert(key);
+        self.left.remove(&key);
         self.version += u64::from(known && learned);
     }
 
@@ -1867,7 +1906,22 @@ impl Names {
         self.boosts.remove(&key);
         self.joins.remove(&key);
         self.members.remove(&key);
+        self.left.insert(key);
         self.version += u64::from(learned);
+    }
+
+    /// Notes that a lookup of `user` in `guild` found no member: they left,
+    /// or were kicked or banned.
+    pub fn not_found(&mut self, guild: &str, user: &str) {
+        if let Some(key) = member_key(guild, user) {
+            self.left.insert(key);
+        }
+    }
+
+    /// Whether Discord said `user` is no longer in `guild`; see
+    /// [`Self::forget_member`] and [`Self::not_found`].
+    pub fn left(&self, guild: &str, user: &str) -> bool {
+        member_key(guild, user).is_some_and(|key| self.left.contains(&key))
     }
 
     /// When a member's timeout ends, in Unix milliseconds, if they're timed
@@ -2666,6 +2720,54 @@ mod tests {
     }
 
     #[test]
+    fn super_reactions_count_apart_from_normal_ones() {
+        let mut message = parse(&json!({
+            "id": "1", "channel_id": "11", "author": {"id": "1", "username": "me"},
+            "reactions": [
+                {"emoji": {"id": null, "name": "🔥"}, "count": 3, "me": true, "me_burst": false,
+                    "count_details": {"normal": 2, "burst": 1}},
+                {"emoji": {"id": null, "name": "👍"}, "count": 1, "me": false, "me_burst": true,
+                    "count_details": {"normal": 0, "burst": 1}},
+            ],
+        }))
+        .unwrap();
+        let shown = |message: &Message| {
+            message
+                .reactions
+                .iter()
+                .map(|reaction| {
+                    (
+                        reaction.key.clone(),
+                        reaction.burst,
+                        reaction.count,
+                        reaction.me,
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            shown(&message),
+            [
+                ("🔥".into(), false, 2, true),
+                ("🔥".into(), true, 1, false),
+                ("👍".into(), true, 1, true),
+            ]
+        );
+        // The gateway's `burst` picks which one changes.
+        message.react("🔥", "🔥", true, false, true);
+        message.react("👍", "👍", false, false, true);
+        message.react("👍", "👍", true, true, false);
+        assert_eq!(
+            shown(&message),
+            [
+                ("🔥".into(), false, 2, true),
+                ("🔥".into(), true, 2, false),
+                ("👍".into(), false, 1, false),
+            ]
+        );
+    }
+
+    #[test]
     fn parses_replies_attachments_and_reactions() {
         let message = parse(&json!({
             "id": "1300000000000000000",
@@ -2722,31 +2824,31 @@ mod tests {
         assert_eq!(message.timestamp(), 1_730_014_552);
 
         let mut message = message;
-        message.react("👍", "👍", true, false);
+        message.react("👍", "👍", false, true, false);
         assert_eq!(
             (message.reactions[0].count, message.reactions[0].me),
             (1, false)
         );
-        message.react("pog", "pog:5", false, false);
-        message.react(":pog:", "pog:5", false, false);
+        message.react("pog", "pog:5", false, false, false);
+        message.react(":pog:", "pog:5", false, false, false);
         assert_eq!(message.reactions.len(), 1);
 
         // This account's reaction counts once, however often the gateway
         // says it was added or removed.
-        message.react("👍", "👍", true, true);
-        message.react("👍", "👍", true, true);
+        message.react("👍", "👍", false, true, true);
+        message.react("👍", "👍", false, true, true);
         assert_eq!(
             (message.reactions[0].count, message.reactions[0].me),
             (2, true)
         );
-        message.react("👍", "👍", true, false);
-        message.react("👍", "👍", true, false);
+        message.react("👍", "👍", false, true, false);
+        message.react("👍", "👍", false, true, false);
         assert_eq!(
             (message.reactions[0].count, message.reactions[0].me),
             (1, false)
         );
         // Others' still count each time.
-        message.react("👍", "👍", false, true);
+        message.react("👍", "👍", false, false, true);
         assert_eq!(message.reactions[0].count, 2);
 
         assert!(parse(&json!({"id": "1", "type": 8, "author": {"id": "1"}})).is_none());
@@ -3755,5 +3857,20 @@ mod tests {
             Reply::quoting(&original),
             Reply::Message { content, .. } if content == "<:AMkiss:123> and <a:party:7>"
         ));
+    }
+
+    #[test]
+    fn a_member_who_left_is_remembered_until_they_come_back() {
+        let mut names = Names::default();
+        assert!(!names.left("10", "5"));
+        // A members lookup found no such member.
+        names.not_found("10", "5");
+        assert!(names.left("10", "5") && !names.left("11", "5"));
+        // Back in the server.
+        names.learn_member("10", &json!({"user": {"id": "5", "username": "eve"}}));
+        assert!(!names.left("10", "5"));
+        // Discord said they left.
+        names.forget_member("10", "5");
+        assert!(names.left("10", "5"));
     }
 }

@@ -27,7 +27,7 @@ pub(super) fn command(
     // Matrix looks for people too.
     if let Command::FindPeople { query } = &command {
         if let Ok(discord) = discord {
-            let people = discord
+            let mut people = discord
                 .find_people(query)
                 .into_iter()
                 .map(|person| Contact {
@@ -42,6 +42,9 @@ pub(super) fn command(
                     discord: true,
                 })
                 .collect();
+            // HaloCord's Direct message opener: a typed user id.
+            let me = discord.snapshots().borrow().user_id.clone();
+            crate::halocord::direct_message_opener::offer(query, me.as_deref(), &mut people);
             let _ = events.send(Event::People {
                 query: query.clone(),
                 discord: true,
@@ -589,6 +592,29 @@ pub(super) fn command(
         }
         return None;
     }
+    if let Command::Discord(DiscordCommand::EditFolder {
+        folder,
+        name,
+        color,
+    }) = command
+    {
+        match discord {
+            Ok(discord) => {
+                let (discord, events) = (discord.clone(), events.clone());
+                tokio::spawn(async move {
+                    let result = discord
+                        .edit_folder(&folder, name.as_deref(), color)
+                        .await
+                        .map_err(|error| error.to_string());
+                    let _ = events.send(Event::FolderEdited(result));
+                });
+            }
+            Err(why) => {
+                let _ = events.send(Event::FolderEdited(Err(why.into())));
+            }
+        }
+        return None;
+    }
     if let Command::Discord(DiscordCommand::FavoriteChannel { room, favorite }) = command {
         match discord {
             Ok(discord) => {
@@ -640,6 +666,19 @@ pub(super) fn command(
                         message: format!("Could not decline the call: {error}"),
                     });
                 }
+            });
+        }
+        return None;
+    }
+    if let Command::Discord(DiscordCommand::LoginSessions) = command {
+        if let Ok(discord) = discord {
+            let (discord, events) = (discord.clone(), events.clone());
+            tokio::spawn(async move {
+                let result = discord
+                    .login_sessions()
+                    .await
+                    .map_err(|error| error.to_string());
+                let _ = events.send(Event::LoginSessions(result));
             });
         }
         return None;
@@ -1461,6 +1500,7 @@ pub(super) fn command(
         | DiscordCommand::FollowChannel { .. }
         | DiscordCommand::ShowAllChannels { .. }
         | DiscordCommand::JoinThread { .. }
+        | DiscordCommand::EditThread { .. }
         | DiscordCommand::Member { .. }),
     ) = command
     {
@@ -1951,6 +1991,19 @@ fn change_person(
                     "join the thread"
                 } else {
                     "leave the thread"
+                },
+            ),
+            DiscordCommand::EditThread {
+                room,
+                archived,
+                locked,
+            } => (
+                discord.edit_thread(&channel(&room), archived, locked).await,
+                match (archived, locked) {
+                    (Some(true), _) => "close the thread",
+                    (Some(false), _) => "open the thread",
+                    (None, Some(true)) => "lock the thread",
+                    (None, _) => "unlock the thread",
                 },
             ),
             DiscordCommand::Mute { room, muting } => {

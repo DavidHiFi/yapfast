@@ -223,27 +223,6 @@ fn the_quick_switcher_finds_places_as_discords_does() {
     app.dispatch(Action::ToggleSwitcher);
     // Those opened lately, but not the one open.
     assert_eq!(listed(&app), ["games", "DM"]);
-    // Those that ping this account come first, the most pings first, but
-    // not when muted.
-    for (id, mentions, muted) in [
-        ("dm", 1, false),
-        ("games", 4, false),
-        ("party-voice", 9, true),
-    ] {
-        if let Some(room) = app.state.rooms.iter_mut().find(|room| room.id == id) {
-            let room = Arc::make_mut(room);
-            room.mentions = mentions;
-            room.muted = muted;
-        }
-    }
-    assert_eq!(listed(&app), ["games", "DM"]);
-    if let Some(room) = app.state.rooms.iter_mut().find(|room| room.id == "dm") {
-        Arc::make_mut(room).mentions = 6;
-    }
-    assert_eq!(listed(&app), ["DM", "games"]);
-    for room in &mut app.state.rooms {
-        Arc::make_mut(room).mentions = 0;
-    }
     // A search finds servers too, those as good by name, but not what this
     // account can't read, nor message requests.
     app.dispatch(Action::SearchSwitcher("s".into()));

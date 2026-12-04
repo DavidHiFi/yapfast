@@ -1,5 +1,5 @@
 //! Discord: the linked account, the settings Discord keeps for it and
-//! the blocked accounts.
+//! the blocked accounts, with Better blocked users' search (HaloCord).
 
 use iced::{
     Alignment, Element, Length,
@@ -108,8 +108,40 @@ impl<'a> Page<'a> {
                 .align_y(Alignment::Center)
             ]
             .spacing(8);
+            // Better blocked users: a search over the list, which shows
+            // every account it finds.
+            let search = yapfast_core::halocord::better_blocked_users::on()
+                .then_some(settings.blocked_search.as_str());
+            if let Some(search) = search {
+                list = list.push(
+                    form::field(
+                        theme,
+                        "settings-blocked-search",
+                        "Search blocked accounts",
+                        search,
+                    )
+                    .on_input(|text| account_message(AccountEvent::FindBlocked(text))),
+                );
+            }
+            let searching = search.is_some_and(|search| !search.trim().is_empty());
+            let found: Vec<_> = blocked
+                .iter()
+                .filter(|person| {
+                    search.is_none_or(|search| {
+                        yapfast_core::halocord::better_blocked_users::finds(search, person)
+                    })
+                })
+                .collect();
+            let shown = if searching {
+                found.len()
+            } else {
+                settings.blocked_shown
+            };
+            if searching && found.is_empty() {
+                list = list.push(form::note(theme, "No blocked account matches."));
+            }
             let mut people = column![];
-            for person in blocked.iter().take(settings.blocked_shown) {
+            for person in found.iter().take(shown) {
                 let mut names = column![
                     text(person.name.as_str())
                         .size(16)
@@ -145,7 +177,7 @@ impl<'a> Page<'a> {
                 );
             }
             list = list.push(people);
-            if count > settings.blocked_shown {
+            if !searching && count > settings.blocked_shown {
                 let more = format!("See {} more", count - settings.blocked_shown);
                 list = list.push(Element::from(
                     action(

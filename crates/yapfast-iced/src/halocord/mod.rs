@@ -30,19 +30,37 @@
 
 mod areas;
 pub mod backup;
+mod better_sessions;
 mod buttons;
 mod chat;
 mod chat_badges;
 mod clicks;
+mod clip_upload;
 pub mod deck;
+mod disguise;
+mod expression_cloner;
 mod fake_dialog;
 mod folder_side;
+mod gif_maker;
+mod gif_transfer;
 mod kept;
 mod last_online;
+mod lyrics_status;
+mod media_buttons;
 mod members;
 mod menus;
 mod messages;
+mod own3_calls;
+mod own3_voice;
+mod port3;
+mod port_calls2;
+mod port_media;
+mod port_messages;
+mod port_misc;
+mod port_servers;
+mod port_users;
 mod presence;
+mod profile_copy;
 mod rail_top;
 mod servers;
 mod song_buttons;
@@ -50,10 +68,12 @@ pub mod updates;
 mod user_colors;
 mod user_tools;
 mod voice;
+mod voice_messages;
 
 pub use areas::{Area, area};
+pub use better_sessions::subscription as sessions_subscription;
 pub(crate) use buttons::card_fit;
-pub use buttons::{Press, card_tray, ellipsized, press, presses, start_button};
+pub use buttons::{Press, ellipsized, press, presses, start_button};
 #[cfg(test)]
 pub(crate) use buttons::{shared, words_width};
 use chat::thousands;
@@ -63,11 +83,17 @@ pub use chat::{
 };
 pub use chat_badges::{badge_pictures, chat_badges, note_badges};
 pub use clicks::{Clicks, click_keys, click_row};
+pub use disguise::{disguised, dm_disguised};
 pub use fake_dialog::{FakeDialog, FakeEvent, view as fake_view};
 pub use folder_side::{folder_pressed, home_picked, server_picked, server_sidebar};
+pub use gif_transfer::header_buttons as gif_buttons;
 use kept::off;
 pub use kept::{Change, Kept, Kind, Plugin, Setting, changed};
 pub use last_online::{dm_line as last_online, note_presences};
+#[cfg(test)]
+pub use lyrics_status::playing as lyrics_song;
+pub use lyrics_status::subscription as lyrics_subscription;
+pub use media_buttons::buttons as media_row;
 pub use members::{
     Place, add_member_count, dm_marks, exact_day, full_picture, name_marks, platform_marks,
     timeout_clock, timeout_note, tip_member_count,
@@ -77,6 +103,7 @@ pub use members::{
 };
 #[cfg(test)]
 pub use members::{heading_role, time_left};
+pub use menus::server_rows;
 pub use menus::{
     attachment_menu, chosen, copied_text, mention_button, message_rows, person_rows, search_result,
     sticker_tile,
@@ -84,14 +111,30 @@ pub use menus::{
 #[cfg(test)]
 pub use menus::{decoration_page, song_links, song_page};
 pub use messages::{collapsed_row, fake_button, is_fake_row, kept_deleted, message_ink, notes};
+pub use own3_calls::rejoin_call;
+pub use own3_voice::{auto_cam_off, spare_friends};
+pub use port_calls2::{
+    Calls2, anti_move, fake_detector_mark, message as calls2_message, notification_gain,
+    person_buttons, random_settle, solo_audio, soloed, stage_over_limit, viewers_tip, voice_save,
+};
+pub use port_media::message_buttons as song_buttons;
+#[cfg(test)]
+pub use port_media::{Media, ids::*};
+pub use port_misc::fake_connections;
+pub use port_servers::{new_servers, profile_server};
+pub use port_users::follow_user;
 pub use rail_top::rail_top;
 pub use servers::{KeptChannel, home_face, home_mentions, keep_channel, no_request_badge};
-pub use song_buttons::buttons as song_buttons;
 #[cfg(test)]
 pub use song_buttons::known as song_buttons_known;
 pub use user_colors::{dm_name_color, load_user_colors, name_color};
-pub use user_tools::{popover_rows, stop_mic_test_in_call};
+#[cfg(test)]
+pub use user_tools::RADAR_FILE;
+pub use user_tools::{popover_rows, recall_radar, stop_mic_test_in_call};
 pub use voice::{follow_majority, in_voice_mark, unmute_mark, voice_count};
+pub use voice_messages::subscription as voice_subscription;
+#[cfg(test)]
+pub use voice_messages::{cancel as voice_cancel, elapsed as voice_elapsed};
 
 // What only the tests reach from outside.
 #[cfg(test)]
@@ -103,7 +146,11 @@ pub use chat::{Fill, chat_buttons_hidden, counter_words};
 #[cfg(test)]
 pub use clicks::presses_so_far;
 #[cfg(test)]
+pub use disguise::{clean as disguise_clean, disguise_of};
+#[cfg(test)]
 pub use members::member_totals;
+#[cfg(test)]
+pub use port_misc::parse_connections;
 #[cfg(test)]
 pub use user_colors::parse_hex;
 #[cfg(test)]
@@ -185,6 +232,52 @@ pub mod id {
     pub const SERVER_COUNTS: &str = "server-list-indicators";
     pub const SERVER_SIDEBAR: &str = "server-sidebar";
     pub const FOLLOW_MAJORITY: &str = "follow-majority";
+    // port-messages
+    pub const BETTER_FORMATTING: &str = "better-formatting";
+    pub const DOWNLOAD_ALL: &str = "download-all-attachments";
+    pub const REACTION_LOGGER: &str = "reaction-logger";
+    // port-misc
+    pub const NO_BULLETS: &str = "no-bullet-points";
+    pub const PLATFORM_EMULATOR: &str = "platform-emulator";
+    pub const DISGUISE: &str = "disguise";
+    pub const FAKE_CONNECTIONS: &str = "fake-connections";
+    // port-servers
+    pub const MUTE_ALL_SERVERS: &str = "mute-all-servers";
+    pub const NEW_GUILD_SETTINGS: &str = "new-server-settings";
+    pub const ACCOUNT_SERVER_PROFILE: &str = "account-panel-server-profile";
+    // port-users
+    pub const LAST_ACTIVE: &str = "last-active";
+    pub const NOTIFY_USER_CHANGES: &str = "notify-user-changes";
+    pub const RELATIONSHIP_NOTIFIER: &str = "relationship-notifier";
+    pub const FOLLOW_USER: &str = "follow-user";
+    pub const BULK_FRIEND_REMOVE: &str = "bulk-friend-remove";
+    // own3
+    pub const MIC_SPAM_GUARD: &str = "mic-spam-guard";
+    pub const HALO_CALLS_REJOIN: &str = "halo-calls-rejoin";
+    pub const STEREO_GUARD: &str = "stereo-guard";
+    pub const VOICE_STATE_FIX: &str = "voice-state-fix";
+    pub const AUTO_CAM_OFF: &str = "auto-cam-off";
+    // port-calls2
+    pub const CANCEL_FRIEND_REQUEST: &str = "cancel-friend-request";
+    pub const VOICE_DOWNLOAD: &str = "voice-download";
+    pub const DM_READ_RECEIPT: &str = "dm-read-receipt";
+    pub const NOTIFICATION_VOLUME: &str = "notification-volume";
+    pub const FAKE_DETECTOR: &str = "fake-detector";
+    pub const ANTI_MOVE: &str = "anti-move";
+    pub const WHOS_WATCHING: &str = "whos-watching";
+    pub const VOICE_BUTTONS: &str = "voice-buttons";
+    pub const SOLO_AUDIO: &str = "solo-audio";
+    pub const RANDOM_VOICE: &str = "random-voice";
+    pub const BIG_FILE_UPLOAD: &str = "big-file-upload";
+    // port3
+    pub const DEAD_MEMBERS: &str = "dead-members";
+    pub const MESSAGE_LATENCY: &str = "message-latency";
+    pub const MORE_USER_TAGS: &str = "more-user-tags";
+    pub const PAUSE_INVITES_FOREVER: &str = "pause-invites-forever";
+    pub const SORT_FRIENDS: &str = "sort-friends";
+    pub const MESSAGE_FETCH_TIMER: &str = "message-fetch-timer";
+    pub const BETTER_BLOCKED_USERS: &str = "better-blocked-users";
+    pub const DIRECT_MESSAGE_OPENER: &str = "direct-message-opener";
 }
 
 /// The plugins, in the page's order. Each lives in its area's file.
@@ -259,6 +352,65 @@ pub static PLUGINS: &[Plugin] = &[
     rail_top::SERVER_COUNTS,
     folder_side::SERVER_SIDEBAR,
     voice::FOLLOW_MAJORITY,
+    // port-media
+    port_media::FIX_IMAGES_QUALITY,
+    port_media::TIDAL_EMBEDS,
+    port_media::TOAST_NOTIFICATIONS,
+    port_media::GIF_TRANSFER,
+    expression_cloner::EXPRESSION_CLONER,
+    profile_copy::PROFILE_COPY_BUTTON,
+    lyrics_status::LYRICS_STATUS,
+    better_sessions::BETTER_SESSIONS,
+    gif_maker::GIF_MAKER,
+    clip_upload::CLIP_UPLOAD,
+    voice_messages::VOICE_MESSAGES,
+    port_media::BETTER_AUDIO_PLAYER,
+    // port-messages
+    port_messages::BETTER_FORMATTING,
+    port_messages::DOWNLOAD_ALL,
+    port_messages::REACTION_LOGGER,
+    // port-misc
+    port_misc::NO_BULLETS,
+    port_misc::PLATFORM_EMULATOR,
+    disguise::DISGUISE,
+    port_misc::FAKE_CONNECTIONS,
+    // port-servers
+    port_servers::MUTE_ALL_SERVERS,
+    port_servers::NEW_GUILD_SETTINGS,
+    port_servers::ACCOUNT_SERVER_PROFILE,
+    // port-users
+    port_users::LAST_ACTIVE,
+    port_users::NOTIFY_USER_CHANGES,
+    port_users::RELATIONSHIP_NOTIFIER,
+    port_users::FOLLOW_USER,
+    port_users::BULK_FRIEND_REMOVE,
+    // own3
+    own3_voice::MIC_SPAM_GUARD,
+    own3_calls::HALO_CALLS_REJOIN,
+    own3_voice::STEREO_GUARD,
+    own3_voice::VOICE_STATE_FIX,
+    own3_voice::AUTO_CAM_OFF,
+    // port-calls2
+    port_calls2::CANCEL_FRIEND_REQUEST,
+    port_calls2::VOICE_DOWNLOAD,
+    port_calls2::DM_READ_RECEIPT,
+    port_calls2::NOTIFICATION_VOLUME,
+    port_calls2::FAKE_DETECTOR,
+    port_calls2::ANTI_MOVE,
+    port_calls2::WHOS_WATCHING,
+    port_calls2::VOICE_BUTTONS,
+    port_calls2::SOLO_AUDIO,
+    port_calls2::RANDOM_VOICE,
+    port_calls2::BIG_FILE_UPLOAD,
+    // port3
+    port3::DEAD_MEMBERS,
+    port3::MESSAGE_LATENCY,
+    port3::MORE_USER_TAGS,
+    port3::PAUSE_INVITES_FOREVER,
+    port3::SORT_FRIENDS,
+    port3::MESSAGE_FETCH_TIMER,
+    port3::BETTER_BLOCKED_USERS,
+    port3::DIRECT_MESSAGE_OPENER,
 ];
 
 /// Whether a search (lowercase, not empty) finds `plugin` by its name, what
@@ -323,6 +475,15 @@ pub enum Event {
     /// Custom user colours: the clipboard's text, read for this person's
     /// "Hex from clipboard".
     UserColorHex(String, Option<String>),
+    // port-media
+    /// The media plugins' own messages (`port_media.rs`).
+    Media(port_media::Media),
+    /// Disguise: the clipboard's text, read for this person's "Name from
+    /// clipboard".
+    DisguiseName(String, Option<String>),
+    // port-calls2
+    /// The calls plugins' own messages (`port_calls2.rs`).
+    Calls2(port_calls2::Calls2),
 }
 
 /// Carries out a plugin's message.
@@ -354,6 +515,11 @@ pub fn update(app: &mut crate::app::App, event: Event) -> iced::Task<crate::app:
         Event::UserColorHex(person, text) => {
             user_colors::from_clipboard(app, &person, text.as_deref());
         }
+        Event::Media(media) => return port_media::update(app, media),
+        Event::DisguiseName(person, text) => {
+            disguise::from_clipboard(app, &person, text.as_deref());
+        }
+        Event::Calls2(calls2) => return port_calls2::update(app, calls2),
     }
     iced::Task::none()
 }
@@ -396,7 +562,10 @@ mod tests {
                 .map(|plugin| plugin.name)
                 .collect()
         };
-        assert_eq!(names("stereo"), ["Stereo loader", "User area"]);
+        assert_eq!(
+            names("stereo"),
+            ["Stereo loader", "User area", "Stereo guard"]
+        );
         assert_eq!(names("fake mute"), ["Fake mute", "User area"]);
         assert_eq!(names("crown"), ["Staff tag"]);
         assert!(names("zzz").is_empty());

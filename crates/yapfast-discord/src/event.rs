@@ -131,6 +131,9 @@ events! {
     /// A voice channel's session started, as its first person joined, or
     /// ended, as its last left.
     VoiceChannelStartTimeUpdate = "VOICE_CHANNEL_START_TIME_UPDATE",
+    /// Someone set or cleared a voice channel's status, the line under its
+    /// name.
+    VoiceChannelStatusUpdate = "VOICE_CHANNEL_STATUS_UPDATE",
     /// A server's channels' extra fields, asked for with op 43.
     ChannelInfo = "CHANNEL_INFO",
     /// A server's soundboard sounds, asked for with op 31.
@@ -252,6 +255,10 @@ mod tests {
             (
                 "VOICE_CHANNEL_START_TIME_UPDATE",
                 Event::VoiceChannelStartTimeUpdate,
+            ),
+            (
+                "VOICE_CHANNEL_STATUS_UPDATE",
+                Event::VoiceChannelStatusUpdate,
             ),
             ("CHANNEL_INFO", Event::ChannelInfo),
             ("SOUNDBOARD_SOUNDS", Event::SoundboardSounds),

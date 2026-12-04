@@ -2,9 +2,14 @@
 //! microphone outside a call as Voice's settings let you, and Off the radar,
 //! to go idle and stop showing your game in one press, and back as you were
 //! in another. Off the radar makes the same two changes as choosing Idle and
-//! switching off "Share your detected activities" by hand.
+//! switching off "Share your detected activities" by hand. What it put aside
+//! is kept in the data folder, as the web plugin kept it, so a restart while
+//! off the radar can still put it back.
 
-use std::sync::Mutex;
+use std::{
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 
 use yapfast_core::{application::Action, discord_audio::GateMeter};
 
@@ -42,7 +47,29 @@ pub(super) const BETTER_USER_TOOLS: Plugin = Plugin {
 static MIC: Mutex<Option<GateMeter>> = Mutex::new(None);
 
 /// What Off the radar put aside: the status and whether the game showed.
-static RADAR: Mutex<Option<(Option<String>, bool)>> = Mutex::new(None);
+type PutAside = Option<(Option<String>, bool)>;
+
+/// The file in the data folder holding what Off the radar put aside.
+pub const RADAR_FILE: &str = "halocord-off-the-radar.json";
+
+/// What Off the radar put aside, and the data folder it was read from.
+#[cfg(not(test))]
+static RADAR: Mutex<(Option<PathBuf>, PutAside)> = Mutex::new((None, None));
+// Each test has its own, as tests run side by side on data folders of their own.
+#[cfg(test)]
+thread_local! {
+    static RADAR: Mutex<(Option<PathBuf>, PutAside)> = const { Mutex::new((None, None)) };
+}
+
+#[cfg(not(test))]
+fn radar<R>(with: impl FnOnce(&mut (Option<PathBuf>, PutAside)) -> R) -> R {
+    held(&RADAR, with)
+}
+
+#[cfg(test)]
+fn radar<R>(with: impl FnOnce(&mut (Option<PathBuf>, PutAside)) -> R) -> R {
+    RADAR.with(|radar| held(radar, with))
+}
 
 fn held<T, R>(lock: &Mutex<T>, with: impl FnOnce(&mut T) -> R) -> R {
     with(&mut lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner()))
@@ -55,7 +82,42 @@ pub fn mic_testing() -> bool {
 
 /// Whether Off the radar is on.
 pub fn off_the_radar() -> bool {
-    held(&RADAR, |radar| radar.is_some())
+    radar(|(_, radar)| radar.is_some())
+}
+
+/// Reads what a past run put aside from `root`'s file, once per data folder.
+fn recall(radar: &mut (Option<PathBuf>, PutAside), root: &Path) {
+    if radar.0.as_deref() != Some(root) {
+        let saved = std::fs::read(root.join(RADAR_FILE))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+        *radar = (Some(root.to_path_buf()), saved);
+    }
+}
+
+/// Keeps what is put aside in `root`'s file, or removes the file once it's
+/// all back.
+fn keep(root: &Path, put_aside: &PutAside) {
+    let path = root.join(RADAR_FILE);
+    let result = match put_aside {
+        Some(put_aside) => serde_json::to_vec(put_aside)
+            .map_err(std::io::Error::other)
+            .and_then(|bytes| std::fs::write(&path, bytes)),
+        None => match std::fs::remove_file(&path) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            other => other,
+        },
+    };
+    if let Err(error) = result {
+        tracing::warn!("Off the radar couldn't keep its state: {error}");
+    }
+}
+
+/// Hook, as the window takes in a change: Off the radar picks up what the
+/// last run put aside.
+pub fn recall_radar(app: &App) {
+    let root = app.client.root();
+    radar(|radar| recall(radar, root));
 }
 
 /// Hook: the popover's rows the plugin adds, before User Settings: label,
@@ -113,7 +175,13 @@ pub fn stop_mic_test_in_call(app: &App) {
 pub fn toggle_radar(app: &mut App) {
     let state = app.client.state();
     let now = (state.discord_presence.clone(), state.discord_show_game);
-    let actions = held(&RADAR, |radar| radar_actions(radar, now));
+    let root = app.client.root();
+    let actions = radar(|radar| {
+        recall(radar, root);
+        let actions = radar_actions(&mut radar.1, now);
+        keep(root, &radar.1);
+        actions
+    });
     for action in actions {
         app.client.dispatch(action);
     }
@@ -122,10 +190,7 @@ pub fn toggle_radar(app: &mut App) {
 /// Off the radar's changes: with nothing put aside, `now` (the status and
 /// whether the game shows) is put aside for idle and the game hidden; with
 /// something put aside, it comes back.
-fn radar_actions(
-    radar: &mut Option<(Option<String>, bool)>,
-    now: (Option<String>, bool),
-) -> Vec<Action> {
+fn radar_actions(radar: &mut PutAside, now: (Option<String>, bool)) -> Vec<Action> {
     match radar.take() {
         Some((status, game)) => {
             let mut actions = vec![Action::ShowGame(game)];

@@ -674,6 +674,7 @@ impl Application {
                     avatar: Some(request.avatar.clone()),
                     incoming: request.incoming,
                     spam: request.spam,
+                    since: request.since,
                 })
                 .collect();
             self.state.people_changed();
@@ -809,6 +810,7 @@ impl Application {
         state.scheduled_event = None;
         state.gift = None;
         state.channel_dialog = None;
+        state.folder_dialog = None;
         state.leave = None;
         state.move_sync = None;
         state.profile_editor = None;

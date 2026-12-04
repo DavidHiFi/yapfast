@@ -72,6 +72,13 @@ pub enum MenuChoice {
     /// Mute the soundboard sounds someone plays, for this account alone,
     /// as a box to tick.
     SoundboardMute,
+    /// Stop receiving and showing someone's camera, for this account
+    /// alone, as Discord's Disable Video does, as a box to tick.
+    DisableVideo,
+    /// Whether the call's stage shows those with neither a camera nor a
+    /// stream while someone's video shows, as a box to tick at the top of
+    /// a call tile's menu, as Discord's Show Non-Video Participants.
+    ShowNonVideo,
     /// This account's own mute and deafen in the call it's in here.
     SelfMute,
     SelfDeafen,
@@ -101,6 +108,8 @@ pub enum MenuChoice {
     MuteFolder,
     UnmuteFolder,
     FolderNotifications,
+    /// Name and colour a rail folder of Discord servers.
+    FolderSettings,
     /// Make an invite link to a Discord server or channel.
     Invite,
     /// Pin a Discord server's channel to the top of its channel list, for
@@ -129,6 +138,14 @@ pub enum MenuChoice {
     /// Join a Discord thread this account isn't in, or leave one it is.
     JoinThread,
     LeaveThread,
+    /// Close a Discord thread, or open a closed one again: its starter's,
+    /// or any where this account may manage threads.
+    CloseThread,
+    OpenThread,
+    /// Lock a Discord thread, so only those who may manage threads write in
+    /// it, or unlock it.
+    LockThread,
+    UnlockThread,
     /// Change this account's nickname in a Discord server, through a
     /// member's nickname dialog.
     EditServerProfile,

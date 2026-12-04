@@ -380,3 +380,44 @@ fn security_actions_pause_invites_and_dms_for_some_hours() {
     });
     assert!(invites(&app).security.is_none() && invites(&app).paused(now));
 }
+
+#[test]
+fn pause_invites_forever_pauses_until_resumed() {
+    use crate::halocord::pause_invites_forever::{FOREVER, set};
+    let now = crate::clock::now_ms() / 1000;
+    let mut app = invites_open(GuildSettings::default());
+    app.dispatch(Action::Invites(InviteInput::Security));
+    // Without the plugin there's no pause with no end.
+    app.dispatch(Action::Invites(InviteInput::Hours(FOREVER)));
+    assert_eq!(invites(&app).security.as_ref().unwrap().hours, 2);
+    set(true);
+    app.dispatch(Action::Invites(InviteInput::Hours(FOREVER)));
+    app.dispatch(Action::Invites(InviteInput::PauseInvites));
+    let save = app.dispatch(Action::Invites(InviteInput::SaveSecurity));
+    assert_eq!(
+        asked(&save),
+        Some(&InvitesAction::Pause {
+            invites: true,
+            dms: false,
+            hours: FOREVER
+        })
+    );
+    app.apply(Event::ServerPaused {
+        server: SERVER.into(),
+        result: Ok((None, None)),
+    });
+    // Paused with no end; Security Actions opens on it again.
+    assert!(invites(&app).paused(now + 365 * 24 * 3600));
+    app.dispatch(Action::Invites(InviteInput::Security));
+    let draft = invites(&app).security.clone().unwrap();
+    assert_eq!((draft.hours, draft.invites), (FOREVER, true));
+    // Resuming takes the pause off.
+    app.dispatch(Action::Invites(InviteInput::PauseInvites));
+    app.dispatch(Action::Invites(InviteInput::SaveSecurity));
+    app.apply(Event::ServerPaused {
+        server: SERVER.into(),
+        result: Ok((None, None)),
+    });
+    assert!(!invites(&app).paused(now));
+    set(false);
+}

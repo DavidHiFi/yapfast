@@ -60,6 +60,11 @@ right click on one opens its own choices beside the list
 (`place_menus::server_choices`, `Menu::side`): mute for each time or
 Unmute server, its levels and its two switches, which change that server
 alone and leave the menu open, a level or a switch checked in place.
+Folder settings, while Discord is connected, opens a dialog to rename the
+folder (blank shows its servers' names, as the field's hint does) and pick
+its colour from Discord's twenty or the default; Done saves both to your
+account's server list (`settings::edit_folder`), the rail changing at once and
+going back if Discord refuses.
 Close all folders comes last while a folder is open.
 A middle click on a server or a folder marks it all read, as its menu's
 Mark as read does.
@@ -131,7 +136,8 @@ and Show all channels are boxes ticked in place. A channel's or category's
 mutes it the same way and picks its level (or its category's or server's
 default, named under it); the header's bell opens the open channel's
 mute and levels under it, 6 px down from its left edge. Pin and Unpin, Add to and Remove from the channel list,
-Unfollow category, Join and Leave thread, Invite, Create channel and
+Unfollow category, Join and Leave thread, Close, Open, Lock and Unlock
+thread, Invite, Create channel and
 category, Duplicate and Delete, and Leave server go to the core, those
 that ask first or need more opening their dialog (see
 [dialogs](dialogs.md)). A menu

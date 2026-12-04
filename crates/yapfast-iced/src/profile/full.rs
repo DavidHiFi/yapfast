@@ -184,7 +184,7 @@ pub(super) fn full_view<'a>(
     // The spread is a dialog, as Slint's `ProfileModal`: a theme's dialog
     // art on its ground, under its words, and any tape on its top edge.
     let dialog = yapfast_core::themes::package::art::ArtSurface::Dialog;
-    let body: Element<'a, Message> = row![side, right].spacing(8).padding(8).into();
+    let body: Element<'a, Message> = row![side, right].spacing(16).padding(8).into();
     let body = match (!inks.themed)
         .then(|| crate::theme_art::art_under(ctx, dialog))
         .flatten()

@@ -167,7 +167,8 @@ nicknames, time out, kick and ban. In voice, server mute, deafen and move people
 to another channel, from their menu or by dragging them there. Edit your server
 profile, and leave. Join a server by invite, from the + under your servers or a
 link in chat, and open a scheduled event from its link to mark yourself
-interested. Folders show up as they do in Discord.
+interested. Folders show up as they do in Discord; drag servers together to
+make one, and rename or recolour it from its menu.
 
 <p align="center">
   <img src="docs/images/features/server-settings.webp" width="640" alt="Server Settings on a role's Display page: its name, a gold color picked, and its icon.">
@@ -179,16 +180,17 @@ interested. Folders show up as they do in Discord.
   mute or close a DM from its menu, leave a group DM, and accept or ignore
   message requests.
 - **Messages** you can send, reply to, edit, react to, pin, forward, mark
-  unread, copy a link to and attach files to, with Markdown, embeds, custom
-  emoji, stickers and spoilers. Voice messages play, with their speed and
-  volume. Bots' buttons, dropdown menus and forms work too, radio buttons,
+  unread, remove the embeds of, copy a link to and attach files to, with
+  Markdown, embeds, custom emoji, stickers and spoilers. Voice messages
+  play, with their speed and volume. Bots' buttons, dropdown menus and forms
+  work too, radio buttons,
   checkboxes and file uploads included, and so do apps' slash commands: type
   `/`, pick one and fill in its options, files and autocomplete included; an
   app's answer says who used which command. Apps' message and user commands
   are under Apps in a message's or a person's menu. Discord's own links to servers, channels, messages and profiles open in
   Yapfast, including one handed to it by the desktop.
 - **Threads**: start one from a message, browse a channel's threads, join or
-  leave one, and read it beside its channel.
+  leave one, close or lock it, and read it beside its channel.
 - **Search** a whole server with Discord's filters, and browse a channel's pins.
 - **Profiles** as Discord draws them: badges, server tags, avatar decorations,
   nameplates, name styles, profile effects and frames, what others are doing
@@ -210,7 +212,6 @@ interested. Folders show up as they do in Discord.
 ### Not there yet
 
 - Activities.
-- Making and changing server folders.
 - A server's form for new members, such as its rules, when you join. Yapfast
   sends you to Discord in your browser to fill it in.
 - Captchas, sort of. If Discord asks for one while you link or join a server,

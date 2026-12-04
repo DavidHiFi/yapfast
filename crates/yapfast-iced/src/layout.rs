@@ -467,6 +467,11 @@ pub struct Voice {
     /// sounds it doesn't hear.
     pub muted_people: BTreeSet<String>,
     pub soundboard_muted_people: BTreeSet<String>,
+    /// Those whose camera this account doesn't watch.
+    pub video_disabled_people: BTreeSet<String>,
+    /// The call's stage leaves out those without video while someone's
+    /// shows: Discord's Show Non-Video Participants, turned off.
+    pub hide_non_video: bool,
     /// Encoding a shared screen on the GPU; on unless turned off.
     pub gpu_encoding: Option<bool>,
     /// Yapfast's sounds: their instrument, how loud as a slider's
@@ -518,6 +523,9 @@ impl Voice {
         }
         for person in &self.soundboard_muted_people {
             volume::mute_soundboard(person, true);
+        }
+        for person in &self.video_disabled_people {
+            volume::disable_video(person, true);
         }
         yapfast_core::stream_worker::set_hardware_encoding(self.gpu_encoding.unwrap_or(true));
     }

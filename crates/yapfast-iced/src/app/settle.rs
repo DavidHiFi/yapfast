@@ -73,8 +73,6 @@ impl App {
             friends: &self.friends,
             active_now: &self.active_now,
             account_pointed: self.account_pointed,
-            account_more: self.account_more,
-            tray_leaving: self.tray_leaving,
             browse_filter: &self.sidebar.browse_filter,
             aside_width: crate::thread::aside_width(self),
             open: crate::ctx::Open {
@@ -152,6 +150,8 @@ impl App {
     pub fn settle(&mut self) -> Task<Message> {
         // HaloCord's Keep current channel (docs/halocord.md).
         let mut tasks = vec![crate::halocord::keep_channel(self)];
+        // HaloCord's New server settings (docs/halocord.md).
+        tasks.push(crate::halocord::new_servers(self));
         self.follow_protected();
         // A sync may close a screen the core closed, whose close asks
         // more; a few passes are enough for any chain the screens make.
@@ -178,15 +178,6 @@ impl App {
         }
         // Keybinds rest while one is recorded, so pressing a toggle's keys
         // to record them doesn't toggle it.
-        // HaloCord's User area: its tray of buttons shuts once nothing is left
-        // in it (the sidebar widened, a button switched off), so it can't
-        // open again by itself.
-        if (self.account_more || self.tray_leaving)
-            && crate::halocord::card_tray(self.ctx()).is_none()
-        {
-            self.account_more = false;
-            self.tray_leaving = false;
-        }
         let recording = self.recording_keybind();
         if recording != self.keybinds.paused {
             self.keybinds.paused = recording;
@@ -216,7 +207,6 @@ impl App {
                     Request::Close(screen) => self.close_screen(screen, Why::User),
                     Request::CloseMenus => {
                         self.win.menu = None;
-                        self.close_tray();
                     }
                     Request::ClosePopups => {
                         crate::call::popups::close_popup(self);

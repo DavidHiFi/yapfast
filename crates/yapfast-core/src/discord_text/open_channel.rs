@@ -1027,7 +1027,7 @@ impl OpenChannel {
         let known = message
             .reactions
             .iter()
-            .find(|reaction| reaction.key == key || reaction.emoji == key);
+            .find(|reaction| !reaction.burst && (reaction.key == key || reaction.emoji == key));
         let emoji = known
             .map_or(key, |reaction| reaction.emoji.as_str())
             .to_owned();
@@ -1067,7 +1067,7 @@ impl OpenChannel {
         let Some(emoji) = message
             .reactions
             .iter()
-            .find(|reaction| reaction.key == key)
+            .find(|reaction| reaction.key == key && !reaction.burst)
             .map(|reaction| reaction.emoji.clone())
         else {
             return;
@@ -1101,7 +1101,7 @@ impl OpenChannel {
                 let reaction = message
                     .reactions
                     .iter()
-                    .find(|reaction| reaction.key == key)?;
+                    .find(|reaction| reaction.key == key && !reaction.burst)?;
                 Some((message.id.clone(), reaction.emoji.clone()))
             });
         let room = self.room.clone();
@@ -1186,6 +1186,24 @@ impl OpenChannel {
                 let _ = done.send(Done::Failed {
                     room,
                     message: format!("Couldn't end the poll: {error}"),
+                });
+            }
+        });
+    }
+
+    /// Hides the embeds of the loaded message `item`.
+    pub fn suppress_embeds(&self, discord: &Discord, done: &UnboundedSender<Done>, item: &str) {
+        let Some(message) = sent_id(item).and_then(|id| self.message(id.parse().ok()?)) else {
+            return;
+        };
+        let (discord, done) = (discord.clone(), done.clone());
+        let (room, channel) = (self.room.clone(), self.channel.clone());
+        let (id, flags) = (message.id.clone(), message.flags);
+        tokio::spawn(async move {
+            if let Err(error) = discord.suppress_embeds(&channel, &id, flags).await {
+                let _ = done.send(Done::Failed {
+                    room,
+                    message: format!("Couldn't remove the embeds: {error}"),
                 });
             }
         });
@@ -1927,6 +1945,7 @@ impl OpenChannel {
                     key: reaction.key.clone(),
                     count: reaction.count,
                     mine: reaction.me,
+                    burst: reaction.burst,
                 })
                 .collect(),
             attachments,
@@ -1947,6 +1966,7 @@ impl OpenChannel {
             notice: chat_notice(message),
         };
         crate::halocord::message_logger::mark(&mut row, &message.id);
+        crate::halocord::message_latency::note(&message.id, message.nonce.as_deref());
         row
     }
 
@@ -2217,10 +2237,13 @@ fn change(
             key,
             emoji,
             me,
+            burst,
             added,
         } if id == channel => {
             let order = message.parse().unwrap_or_default();
-            messages.get_mut(&order)?.react(key, emoji, *me, *added);
+            messages
+                .get_mut(&order)?
+                .react(key, emoji, *burst, *me, *added);
             Some(order)
         }
         Live::ReactionsCleared {

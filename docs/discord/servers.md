@@ -524,14 +524,21 @@ after Mark as read, as Discord's client does (its `thread-context` menu). So
 does the More button (…) in a thread's header, after its member list, and in
 the header of a thread beside its channel: the same menu less Mark as read, as
 Discord's "Toolbar Overflow" and "Sidebar Overflow" menus start with joining or
-leaving; their other items, such as closing or locking the thread, Yapfast
-doesn't have yet. Discord's client checks nothing else: not archiving, locking
-or permissions. It sends `POST /channels/{id}/thread-members/@me` to join,
+leaving. Discord's client checks nothing else for joining: not archiving,
+locking or permissions. It sends `POST /channels/{id}/thread-members/@me` to join,
 though docs.discord.food says PUT, and `DELETE` to leave, each with the menu's
 `location` ("Context Menu", "Toolbar Overflow" or "Sidebar Overflow") and no
 body; Discord answers with THREAD_MEMBERS_UPDATE. A thread left stays on
 screen, as in Discord's client, and stops listing in the sidebar once it's off
 it.
+
+The same menus offer Close thread, or Open thread for a closed one, and Lock
+thread or Unlock thread, before Copy link, as Discord's do. Its starter may
+close it and open it again while it isn't locked; one who may manage threads
+in its channel may do both, and only they lock and unlock it
+(`Application::thread_controls`). Choosing one sends `PATCH /channels/{id}`
+with `archived` or `locked`, and Discord's THREAD_UPDATE shows it; a refusal
+comes back as an error. While Discord is away they aren't offered.
 
 ### A channel's list of threads
 

@@ -43,6 +43,8 @@ pub fn height(compact: bool) -> f32 {
 const PLUGIN_BUTTON: f32 = 32.0;
 const PLUGIN_TOP: f32 = 6.0;
 const PLUGIN_INSET: f32 = 8.0;
+/// The gap between the plugin buttons, and between their rows.
+const PLUGIN_GAP: f32 = 4.0;
 
 /// The gap above the plugin buttons' row: compact tightens it too.
 fn plugin_top(compact: bool) -> f32 {
@@ -53,16 +55,17 @@ fn plugin_top(compact: bool) -> f32 {
 /// custom corner radius on this desktop). A maximized window has none.
 pub const WINDOW_RADIUS: f32 = 16.0;
 
-/// What the card takes in all: its height, and the plugin buttons' row when
-/// one is on.
+/// What the card takes in all: its height, and the plugin buttons' rows
+/// when any is on.
 pub fn full_height(ctx: crate::ctx::Ctx<'_>) -> f32 {
     let compact = ctx.layout.halocord.dock().compact;
-    height(compact)
-        + if plugin_buttons(ctx).is_empty() {
-            0.0
-        } else {
-            PLUGIN_BUTTON + plugin_top(compact)
-        }
+    let extras = plugin_buttons(ctx).len();
+    if extras == 0 {
+        return height(compact);
+    }
+    let offline = !ctx.state.preview && !ctx.state.online;
+    let rows = crate::halocord::card_fit(ctx, compact, extras, offline).rows as f32;
+    height(compact) + plugin_top(compact) + rows * PLUGIN_BUTTON + (rows - 1.0) * PLUGIN_GAP
 }
 
 /// What the card shows of the account.
@@ -248,8 +251,6 @@ pub enum Event {
     Reconnect,
     /// The Game activity button: share the game played, or stop.
     ShowGame,
-    /// The tray of buttons the card has no room for: shown over it, or gone.
-    More(bool),
     /// One of the card's plugin buttons: a plugin switched.
     Plugin(crate::halocord::Change),
 }
@@ -259,15 +260,6 @@ pub fn update(app: &mut App, event: Event) -> iced::Task<Message> {
         Event::Point(pointed) => {
             app.account_pointed = pointed;
             return app.ask();
-        }
-        Event::More(open) => {
-            if open {
-                app.account_more = true;
-                app.tray_leaving = false;
-            } else {
-                app.close_tray();
-            }
-            return iced::Task::none();
         }
         // In a call they toggle once its voice is through; out of one
         // they say how the next starts.
@@ -481,15 +473,19 @@ pub fn view<'a>(ctx: crate::ctx::Ctx<'a>) -> Element<'a, Message> {
     let glyph = |size: u32| if small { size - 3 } else { size };
     let carets = !dock.arrows_hidden;
     let caret = |label, popup| {
-        ctx.spot(
-            ctx.look
-                .icon_button(
-                    Icon::ChevronDown,
-                    label,
-                    Message::Call(crate::call::Event::Open(popup)),
-                )
-                .size(if small { 16.0 } else { 20.0 }, 16),
-        )
+        let button = ctx
+            .look
+            .icon_button(
+                Icon::ChevronDown,
+                label,
+                Message::Call(crate::call::Event::Open(popup)),
+            )
+            .size(if small { 16.0 } else { 20.0 }, 16);
+        if crate::style::mocha(theme) {
+            ctx.spot(button.radius(8.0).pill())
+        } else {
+            ctx.spot(button)
+        }
     };
     let alert = |on: bool| if on { theme.danger } else { theme.text };
     // A muted or deafened device keeps a dark ground as Discord's does:
@@ -583,27 +579,25 @@ pub fn view<'a>(ctx: crate::ctx::Ctx<'a>) -> Element<'a, Message> {
     .align_y(Alignment::Center);
     // The plugin buttons (the User area's, and the top bar's when Yapfast
     // draws none) go in a row of their own above the name, so the name keeps
-    // its room. Those with no room on it go in the tray its last button,
-    // "More buttons", opens over the card.
+    // its room. Those with no room on it wrap onto more rows, shared out
+    // evenly; a short last row keeps its buttons the others' width.
     let plugins: Option<Element<'a, Message>> = (!extras.is_empty()).then(|| {
-        let mut line = row![].spacing(4).align_y(Alignment::Center);
-        for (icon, label, ink, message) in extras.into_iter().take(fit.inline) {
-            line = line.push(plugin_button(ctx, icon, label, ink, message));
+        let per_row = fit.per_row.max(1);
+        let mut lines = column![].spacing(PLUGIN_GAP);
+        let mut extras = extras.into_iter().peekable();
+        while extras.peek().is_some() {
+            let mut line = row![].spacing(PLUGIN_GAP).align_y(Alignment::Center);
+            let mut count = 0;
+            for (icon, label, ink, message) in extras.by_ref().take(per_row) {
+                line = line.push(plugin_button(ctx, icon, label, ink, message));
+                count += 1;
+            }
+            for _ in count..per_row {
+                line = line.push(Space::new().width(Length::Fill));
+            }
+            lines = lines.push(line);
         }
-        if fit.more {
-            line = line.push(plugin_button(
-                ctx,
-                Icon::Ellipsis,
-                "More buttons",
-                if ctx.account_more {
-                    theme.accent
-                } else {
-                    theme.text
-                },
-                Some(Message::Account(Event::More(!ctx.account_more))),
-            ));
-        }
-        container(line)
+        container(lines)
             .padding(Padding {
                 left: PLUGIN_INSET,
                 right: PLUGIN_INSET,
@@ -743,16 +737,43 @@ pub fn dock<'a>(
     foot: Element<'a, Message>,
     maximized: bool,
 ) -> Element<'a, Message> {
-    use iced::{Border, border::Radius};
-    let theme = ctx.look.theme;
-    let ground = theme.token_colour("account", theme.panel);
     let radius = if maximized { 0.0 } else { WINDOW_RADIUS };
-    let corner = Radius {
+    let corner = iced::border::Radius {
         top_left: 0.0,
         top_right: 0.0,
         bottom_right: 0.0,
         bottom_left: radius,
     };
+    edged_dock(ctx, foot, corner)
+}
+
+/// How round compact MochaCord's card is, every corner.
+pub const CARD_RADIUS: f32 = 12.0;
+
+/// Compact MochaCord's foot: the dock as a card of its own under the
+/// channel list, [`CARD_RADIUS`] round, [`INSET`] in from the sidebar's
+/// sides and foot.
+pub fn card_dock<'a>(ctx: crate::ctx::Ctx<'a>, foot: Element<'a, Message>) -> Element<'a, Message> {
+    container(edged_dock(ctx, foot, CARD_RADIUS.into()))
+        .padding(Padding {
+            left: INSET,
+            right: INSET,
+            bottom: INSET,
+            top: 0.0,
+        })
+        .into()
+}
+
+/// The dock's ground with `corner`, in a 2 px rest edge, lit under the
+/// pointer.
+fn edged_dock<'a>(
+    ctx: crate::ctx::Ctx<'a>,
+    foot: Element<'a, Message>,
+    corner: iced::border::Radius,
+) -> Element<'a, Message> {
+    use iced::Border;
+    let theme = ctx.look.theme;
+    let ground = theme.token_colour("account", theme.panel);
     let rice = crate::style::rice();
     let rest = rice.map_or(theme.edge, |rice| rice.rest);
     let lit = rice.map_or(theme.accent, |rice| rice.hover);
@@ -851,11 +872,17 @@ fn tinted_button<'a>(
     message: Option<Message>,
 ) -> Element<'a, Message> {
     let face = Pic::square(ctx.look.icon(icon, glyph, rgb(ink)), glyph as f32);
-    ctx.look.face_button(face, side, label, message).into()
+    let button = ctx.look.face_button(face, side, label, message);
+    // On MochaCord, the edged face the rail's counts wear.
+    if crate::style::mocha(ctx.look.theme) {
+        button.radius(8.0).pill().into()
+    } else {
+        button.into()
+    }
 }
 
-/// One of the plugin buttons, on the row above the name or in the tray: a
-/// dock button sharing the row's width, its glyph in `ink`.
+/// One of the plugin buttons, on a row above the name: a dock button
+/// sharing the row's width, its glyph in `ink`.
 pub(crate) fn plugin_button<'a>(
     ctx: crate::ctx::Ctx<'a>,
     icon: Icon,
@@ -965,6 +992,29 @@ pub(crate) fn plugin_buttons(
                 .discord_user
                 .is_some()
                 .then_some(Message::Account(Event::ShowGame)),
+        ));
+    }
+    if kept.is(crate::halocord::RANDOM_VOICE) {
+        buttons.push((
+            Icon::Voice,
+            "Join a random voice channel",
+            theme.accent,
+            Some(crate::halocord::calls2_message(
+                crate::halocord::Calls2::RandomVoice,
+            )),
+        ));
+    }
+    // Solo audio's button shows while it is on, and switches it off.
+    if let Some(plugin) = crate::halocord::place(crate::halocord::SOLO_AUDIO)
+        .filter(|_| kept.is(crate::halocord::SOLO_AUDIO))
+    {
+        buttons.push((
+            Icon::Volume,
+            "Stop solo audio",
+            theme.accent,
+            Some(Message::Account(Event::Plugin(
+                crate::halocord::Change::Switch { plugin, on: false },
+            ))),
         ));
     }
     if !ctx.own_title_bar {

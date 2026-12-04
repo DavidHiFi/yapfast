@@ -188,9 +188,11 @@ fn heartbeat_session_id() -> String {
 
 /// The `properties` object sent when identifying on the gateway.
 pub fn properties() -> Value {
+    // HaloCord's Platform emulator.
+    let (os, browser) = crate::halocord::platform().unwrap_or(("Linux", "Firefox"));
     json!({
-        "os": "Linux",
-        "browser": "Firefox",
+        "os": os,
+        "browser": browser,
         "device": "",
         "system_locale": "en-US",
         "has_client_mods": false,

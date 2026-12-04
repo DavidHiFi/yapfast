@@ -191,6 +191,68 @@ fn a_middle_click_on_a_server_marks_it_read() {
 }
 
 #[test]
+fn escape_marks_the_channel_read_and_shift_escape_its_server() {
+    use iced::keyboard::{Key, Modifiers, key};
+    let (mut app, _folder) = super::server::discord_server(0, |_, _| {});
+    app.client
+        .dispatch(yapfast_core::application::Action::Navigate(
+            yapfast_core::application::Navigation::Server("discord:10".into()),
+        ));
+    app.client
+        .dispatch(yapfast_core::application::Action::SelectRoom(
+            "discord:10:11".into(),
+        ));
+    let _ = app.sync();
+    let marked = |app: &mut App, modifiers: Modifiers| {
+        app.client.sent.clear();
+        let _ = app.update(Message::Key(Key::Named(key::Named::Escape), modifiers));
+        std::mem::take(&mut app.client.sent)
+            .into_iter()
+            .filter_map(|command| match command {
+                yapfast_core::chat::Command::MarkRead { room, .. } => Some(room),
+                _ => None,
+            })
+            .collect::<Vec<String>>()
+    };
+    // New messages come while it's open: opening it marked it read.
+    let unread = |app: &mut App| {
+        change(app, |state| {
+            for room in state.rooms.iter_mut().map(Arc::make_mut) {
+                if room.id == "discord:10:11" {
+                    room.unread = 2;
+                    room.mentions = 1;
+                }
+            }
+        });
+    };
+    unread(&mut app);
+    assert_eq!(
+        marked(&mut app, Modifiers::default()),
+        ["discord:10:11"],
+        "Escape marks the open channel read"
+    );
+    // Unread again, then Shift+Escape.
+    unread(&mut app);
+    assert_eq!(
+        marked(&mut app, Modifiers::SHIFT),
+        ["discord:10:11"],
+        "Shift+Escape marks the server's unread channels read"
+    );
+    // With a menu open, Escape closes it and marks nothing.
+    unread(&mut app);
+    app.win.menu = Some(crate::menus::Menu::new(
+        iced::Point::ORIGIN,
+        vec![crate::menus::MenuRow::new(
+            crate::menus::MenuAct::CopyText,
+            "Copy text",
+            crate::pictures::Icon::Copy,
+        )],
+    ));
+    assert!(marked(&mut app, Modifiers::default()).is_empty());
+    assert!(app.win.menu.is_none(), "the menu closed");
+}
+
+#[test]
 fn a_server_on_the_rail_opens_its_channels() {
     let (mut app, _folder) = preview();
     let _ = app.update(Message::Rail(crate::rail::Event::Server("coop".into())));

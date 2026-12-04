@@ -240,7 +240,14 @@ Yapfast is back, rather than showing an error.
   server are asked for over the gateway first, so the names are server
   nicknames, as Discord's client shows them. A moderator removes someone's
   reaction with `DELETE …/reactions/{emoji}/0/{user}?location=Message&burst=false`.
-  Super reactions aren't listed apart yet.
+- Super reactions show as a chip of their own after the normal one with the
+  same emoji, as Discord's client shows them, edged in the theme's second edge
+  colour: a message's `count_details` splits `normal` from `burst`, with
+  `me_burst` for this account's, and the gateway's `burst` on a reaction
+  added or removed picks the chip it changes. A super chip only shows: a
+  click on it changes nothing, since adding one takes Nitro's super reactions,
+  and who gave it isn't asked for, so the Reactions window and View Reactions
+  list the normal ones.
 - Messages support text, replies, edits, deletions, reactions, mentions and
   attachments. Up to ten files go with a message, uploaded to Discord's
   storage first and then named in the message. As in Discord's client,
@@ -281,6 +288,12 @@ Yapfast is back, rather than showing an error.
   frame from the media proxy as its poster. Pictures come through Discord's
   media proxy (`images-ext-*.discordapp.net`), so Yapfast never contacts the
   linked site, and embeds of a message marked to hide them don't show.
+- Remove Embeds, just above Delete in a message's menu as in Discord's,
+  hides a message's embeds for everyone: its author can, and so can anyone
+  who may manage messages. It sets the message's SUPPRESS_EMBEDS flag
+  (`PATCH /channels/{channel}/messages/{message}` with `flags`), and the
+  MESSAGE_UPDATE that follows brings the message back without them. It shows
+  only while the message has embeds.
 - Discord's own links to a server, channel, message or person open that
   place in Yapfast, DM links included; an invite opens Join a Server first,
   an event link shows the scheduled event with its Interested button

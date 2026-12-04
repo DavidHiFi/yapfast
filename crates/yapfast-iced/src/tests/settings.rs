@@ -99,7 +99,7 @@ fn a_theme_chosen_in_appearance_shows_at_once_and_is_kept() {
     open(&mut app, Section::Account);
     assert!(shows(&app, "My account"));
     interact(&mut app, |ui| {
-        ui.click("Themes").expect("the section");
+        ui.click("Appearance").expect("the section");
     });
     assert!(shows(&app, "Catppuccin Latte"), "the themes' tiles");
     interact(&mut app, |ui| {
@@ -554,7 +554,7 @@ fn a_refused_installed_theme_stays_visible_with_the_precise_reason() {
 fn a_custom_theme_is_made_edited_and_deleted_in_themes() {
     use crate::settings::appearance_event as theme;
     let (mut app, folder) = preview();
-    open(&mut app, Section::Themes);
+    open(&mut app, Section::Appearance);
     interact(&mut app, |ui| {
         ui.click("New theme").expect("New theme");
     });
@@ -2850,19 +2850,12 @@ fn find_reply_row_shows_on_a_replied_message() {
     assert!(!jump(&app, &last), "nobody replied to the reply");
 }
 
-/// View icons: a profile's pictures open at their biggest only while it is on.
+/// Clicking a profile banner or picture opens the largest version.
 #[test]
-fn view_icons_opens_a_profile_picture_full_size() {
-    use crate::halocord::{Change, VIEW_ICONS, changed, full_picture, place};
-    let (mut app, _folder) = preview();
+fn a_profile_picture_opens_full_size() {
+    use crate::halocord::full_picture;
+    let (app, _folder) = preview();
     let url = "https://cdn.discordapp.com/avatars/1/a.png?size=128";
-    assert!(full_picture(app.ctx(), Some(url)).is_none());
-    let plugin = place(VIEW_ICONS).unwrap();
-    changed(
-        &mut app.layout,
-        &mut app.client,
-        Change::Switch { plugin, on: true },
-    );
     assert!(full_picture(app.ctx(), None).is_none());
     assert!(matches!(
         full_picture(app.ctx(), Some(url)),

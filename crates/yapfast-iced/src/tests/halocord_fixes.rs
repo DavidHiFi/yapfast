@@ -16,10 +16,12 @@ fn a_message_in_the_dm_being_read_leaves_the_rail_still() {
     let (mut app, _folder) = preview();
     let _ = app.update(Message::Rail(Event::Dm("riley".into())));
     assert_eq!(app.client.state().selected.as_deref(), Some("riley"));
+    change(&mut app, |state| state.reading = true);
     let on_rail = |app: &crate::app::App| app.rail.items.iter().any(|item| item.kind == Kind::Dm);
     unread(&mut app, "riley", 1);
     assert!(!on_rail(&app), "the DM being read stays off the rail");
     app.shell.focused = false;
+    change(&mut app, |state| state.reading = false);
     unread(&mut app, "riley", 2);
     assert!(on_rail(&app), "read from behind other windows, it shows");
 }

@@ -396,6 +396,10 @@ impl<'a> View<'a> {
         } else {
             header = header.push(field);
         }
+        // HaloCord's GIF transfer (docs/halocord.md).
+        if let Some(buttons) = crate::halocord::gif_buttons(self.cx) {
+            header = header.push(buttons);
+        }
         let header = container(header).padding(Padding::ZERO.left(16).right(16).bottom(12));
         let pictures = &state.gifs.pictures;
         let rows = tab

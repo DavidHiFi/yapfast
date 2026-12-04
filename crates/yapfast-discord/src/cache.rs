@@ -71,12 +71,13 @@ use crate::{
 /// Changes within this long go to disk together.
 const SAVE_DELAY: Duration = Duration::from_secs(20);
 /// Where on Discord's CDN the pictures Yapfast keeps live.
-const PICTURE_PATHS: [&str; 11] = [
+const PICTURE_PATHS: [&str; 12] = [
     "/assets/",
     "/app-assets/",
     "/app-icons/",
     "/avatars/",
     "/banners/",
+    "/clan-badges/",
     "/embed/avatars/",
     "/guilds/",
     "/icons/",

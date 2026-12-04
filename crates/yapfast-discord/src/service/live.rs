@@ -32,6 +32,8 @@ pub(super) fn live_events(
             key,
             emoji,
             me: data["user_id"] == me,
+            // A super reaction, counted apart from the normal one.
+            burst: data["burst"].as_bool().unwrap_or(false),
             added,
         })
     };
@@ -209,6 +211,7 @@ pub(super) fn live_events(
                         key: key.clone(),
                         emoji: emoji.clone(),
                         me: *user == me,
+                        burst: false,
                         added: true,
                     })
                 })
@@ -378,6 +381,35 @@ mod tests {
                 reaction(":party:", false)
             ]
         );
+    }
+
+    #[test]
+    fn a_super_reaction_from_the_gateway_says_so() {
+        let names = RwLock::default();
+        let burst = |data: Value| match live_events(
+            "3",
+            None,
+            &names,
+            &Event::MessageReactionAdd,
+            &data,
+            None,
+        )
+        .as_slice()
+        {
+            [Live::Reaction { burst, .. }] => *burst,
+            other => panic!("not one reaction: {other:?}"),
+        };
+        let data = |burst: Option<bool>| {
+            let mut data = json!({"channel_id": "10", "message_id": "20", "user_id": "2",
+                "emoji": {"id": null, "name": "🔥"}});
+            if let Some(burst) = burst {
+                data["burst"] = json!(burst);
+            }
+            data
+        };
+        assert!(burst(data(Some(true))));
+        assert!(!burst(data(Some(false))));
+        assert!(!burst(data(None)));
     }
 
     #[test]

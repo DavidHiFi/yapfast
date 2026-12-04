@@ -107,8 +107,14 @@ pub(in crate::call) fn open_voice_menu(
     let developer = app.layout.developer_mode;
     let voice = &state.voice;
     let mut group = None;
-    let rows: Vec<MenuRow> = choices
+    // Discord's Show Non-Video Participants heads a call tile's menu while
+    // someone's video shows.
+    let non_video = (voice.room.as_deref() == Some(room.as_str())
+        && crate::call::stage::video_shows(voice))
+    .then_some(MenuChoice::ShowNonVideo);
+    let mut rows: Vec<MenuRow> = non_video
         .into_iter()
+        .chain(choices)
         .filter(|choice| developer || *choice != MenuChoice::CopyId)
         .map(|choice| {
             let starts = crate::place_menus::group_of(choice);
@@ -116,6 +122,8 @@ pub(in crate::call) fn open_voice_menu(
             let ticked = match choice {
                 MenuChoice::LocalMute => Some(yapfast_core::volume::muted(&person)),
                 MenuChoice::SoundboardMute => Some(yapfast_core::volume::soundboard_muted(&person)),
+                MenuChoice::DisableVideo => Some(yapfast_core::volume::video_disabled(&person)),
+                MenuChoice::ShowNonVideo => Some(!app.layout.voice.hide_non_video),
                 MenuChoice::SelfMute => Some(voice.muted),
                 MenuChoice::SelfDeafen => Some(voice.deafened),
                 MenuChoice::ServerMute => Some(server_muted),
@@ -144,6 +152,18 @@ pub(in crate::call) fn open_voice_menu(
             row
         })
         .collect();
+    // HaloCord's Solo audio (docs/halocord.md): solo them, or stop.
+    if !local && app.layout.halocord.is(crate::halocord::SOLO_AUDIO) {
+        let soloed = crate::halocord::soloed(&person);
+        let mut row = crate::menus::MenuRow::new(
+            MenuAct::Plugin,
+            if soloed { "Stop soloing" } else { "Solo audio" },
+            crate::pictures::Icon::Volume,
+        );
+        row.separated = true;
+        row.key = format!("{}/solo", crate::halocord::SOLO_AUDIO);
+        rows.push(row);
+    }
     if rows.is_empty() && volumes.is_none() {
         return Task::none();
     }
@@ -193,6 +213,24 @@ pub fn choose_voice(
                 people.remove(&user);
             }
             crate::layout::store(&root, "soundboard_muted_people", &*people);
+            None
+        }
+        (MenuChoice::DisableVideo, Some(disabled)) => {
+            yapfast_core::volume::disable_video(&user, disabled);
+            let people = &mut app.layout.voice.video_disabled_people;
+            if disabled {
+                people.insert(user.clone());
+            } else {
+                people.remove(&user);
+            }
+            crate::layout::store(&root, "video_disabled_people", &*people);
+            crate::call::stage::place_videos(app);
+            None
+        }
+        (MenuChoice::ShowNonVideo, Some(show)) => {
+            app.layout.voice.hide_non_video = !show;
+            crate::layout::store(&root, "hide_non_video", !show);
+            crate::call::stage::place_videos(app);
             None
         }
         (MenuChoice::SelfMute, Some(muted)) => Some(Action::Voice(Command::Mute(muted))),

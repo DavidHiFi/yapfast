@@ -327,20 +327,10 @@ pub fn write_server_list(entries: &[Folder]) -> String {
     base64::engine::general_purpose::STANDARD.encode(settings)
 }
 
-/// Builds a patch that moves a server. With `before` set, insert beside the
-/// target. Otherwise, put the server into the target's folder.
-pub(crate) fn file_server<'a>(
-    list: &ServerList,
-    joined: impl Iterator<Item = &'a str>,
-    server: &str,
-    source_folder: bool,
-    target: &str,
-    folder: bool,
-    before: Option<bool>,
-) -> Option<String> {
-    if source_folder == folder && server == target {
-        return None;
-    }
+/// The server list as entries to write back whole: each folder in its
+/// place, a server outside any as one of its own, and servers `joined` that
+/// the list doesn't place yet first, as the rail shows them.
+fn entries<'a>(list: &ServerList, joined: impl Iterator<Item = &'a str>) -> Vec<Folder> {
     let placed: std::collections::HashSet<_> = list.order.iter().map(String::as_str).collect();
     let mut membership = std::collections::HashMap::new();
     for (index, folder) in list.folders.iter().enumerate() {
@@ -366,6 +356,50 @@ pub(crate) fn file_server<'a>(
             });
         }
     }
+    entries
+}
+
+/// Builds a patch that names and colours a folder, as Discord's Folder
+/// Settings does: a blank name is none, and the rail names it by its
+/// servers. None when that changes nothing or no folder has the id.
+pub(crate) fn edit_folder<'a>(
+    list: &ServerList,
+    joined: impl Iterator<Item = &'a str>,
+    folder: &str,
+    name: Option<&str>,
+    color: Option<u32>,
+) -> Option<String> {
+    let mut entries = entries(list, joined);
+    let entry = entries
+        .iter_mut()
+        .find(|entry| !entry.id.is_empty() && entry.id == folder)?;
+    let name = name
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned);
+    if entry.name == name && entry.color == color {
+        return None;
+    }
+    entry.name = name;
+    entry.color = color;
+    Some(write_server_list(&entries))
+}
+
+/// Builds a patch that moves a server. With `before` set, insert beside the
+/// target. Otherwise, put the server into the target's folder.
+pub(crate) fn file_server<'a>(
+    list: &ServerList,
+    joined: impl Iterator<Item = &'a str>,
+    server: &str,
+    source_folder: bool,
+    target: &str,
+    folder: bool,
+    before: Option<bool>,
+) -> Option<String> {
+    if source_folder == folder && server == target {
+        return None;
+    }
+    let mut entries = entries(list, joined);
     let destination = entries.iter().position(|entry| {
         if folder {
             entry.id == target
@@ -801,6 +835,50 @@ mod tests {
 
         let moved = file(&moved, joined, "1", "3", false, Some(true)).unwrap();
         assert_eq!(server_list(&moved).unwrap().folders[0].servers, ["1", "3"]);
+    }
+
+    #[test]
+    fn folder_settings_rename_and_recolour_only_that_folder() {
+        let games = Folder {
+            id: "7".into(),
+            name: Some("Games".into()),
+            color: Some(0x5865f2),
+            servers: vec!["10".into(), "40".into()],
+        };
+        let other = Folder {
+            id: "8".into(),
+            name: Some("Work".into()),
+            color: None,
+            servers: vec!["20".into()],
+        };
+        let list = ServerList {
+            order: ["30", "10", "40", "20"].map(str::to_owned).into(),
+            folders: vec![games.clone(), other.clone()],
+        };
+        let edit = |name, color| edit_folder(&list, ["50"].into_iter(), "7", name, color);
+        let patch = edit(Some("  Squad "), Some(0x2ecc71)).unwrap();
+        let written = server_list(&patch).unwrap();
+        // A server joined since keeps its place, first, as the rail shows it.
+        assert_eq!(written.order, ["50", "30", "10", "40", "20"]);
+        assert_eq!(
+            written.folders,
+            [
+                Folder {
+                    name: Some("Squad".into()),
+                    color: Some(0x2ecc71),
+                    ..games.clone()
+                },
+                other.clone(),
+            ]
+        );
+        // A blank name and the default colour clear them.
+        let cleared = server_list(&edit(Some(" "), None).unwrap()).unwrap();
+        assert_eq!(cleared.folders[0].name, None);
+        assert_eq!(cleared.folders[0].color, None);
+        // Nothing to write when nothing changes, or for a folder not listed.
+        assert!(edit(Some("Games"), Some(0x5865f2)).is_none());
+        assert!(edit_folder(&list, [].into_iter(), "9", Some("x"), None).is_none());
+        assert!(edit_folder(&list, [].into_iter(), "", Some("x"), None).is_none());
     }
 
     #[test]

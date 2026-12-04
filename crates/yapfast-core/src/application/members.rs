@@ -77,9 +77,10 @@ impl Application {
 
     /// Someone's menu in a voice channel, from a right click on them in its
     /// call or under it in the channel list: their menu as a member of its
-    /// server, with what the call offers, as Discord's has it. Nothing in a
-    /// DM's or a Matrix room's call, where the right click sets only their
-    /// volume.
+    /// server, with what the call offers, as Discord's has it. In a DM's
+    /// or a Matrix room's call, someone else in it may be muted and their
+    /// camera disabled here; a Discord DM's adds their profile, their
+    /// soundboard and copying their ID.
     pub fn voice_person_choices(&self, room: &str, user: &str) -> Vec<MenuChoice> {
         #[cfg(feature = "discord")]
         if self.is_member_place(room, user) {
@@ -87,8 +88,49 @@ impl Application {
             self.offer_invite(user, &mut choices);
             return choices;
         }
-        let _ = (room, user);
-        vec![]
+        let voice = &self.state.voice;
+        let other = voice.active()
+            && voice.room.as_deref() == Some(room)
+            && voice
+                .participants
+                .iter()
+                .any(|person| person.person == user && !person.local);
+        if !other {
+            return vec![];
+        }
+        #[cfg(feature = "discord")]
+        let discord = crate::discord::parse_room(room).is_some();
+        #[cfg(not(feature = "discord"))]
+        let discord = false;
+        let mut choices = vec![];
+        if discord {
+            choices.push(MenuChoice::Profile);
+        }
+        choices.push(MenuChoice::LocalMute);
+        if discord {
+            choices.push(MenuChoice::SoundboardMute);
+        }
+        if self.offers_disable_video(room, user) {
+            choices.push(MenuChoice::DisableVideo);
+        }
+        if discord {
+            choices.push(MenuChoice::CopyId);
+        }
+        choices
+    }
+
+    /// Discord's Disable Video for someone else in this account's call in
+    /// `room`: while their camera is on, or once it's disabled, to turn
+    /// back on.
+    fn offers_disable_video(&self, room: &str, user: &str) -> bool {
+        let voice = &self.state.voice;
+        voice.active()
+            && voice.room.as_deref() == Some(room)
+            && voice.participants.iter().any(|person| {
+                person.person == user
+                    && !person.local
+                    && (person.video.is_some() || crate::volume::video_disabled(user))
+            })
     }
 
     /// Where someone's menu is a Discord server member's: the server whose
@@ -234,8 +276,18 @@ impl Application {
         // for this account, or its own mute and deafen in the call it's in
         // there.
         let in_voice = self.voice_person(place, user).is_some();
-        if in_voice && !me {
+        let in_active_call = state.voice.active()
+            && state.voice.room.as_deref() == Some(place)
+            && state
+                .voice
+                .participants
+                .iter()
+                .any(|person| person.person == user);
+        if (in_voice || in_active_call) && !me {
             choices.extend([MenuChoice::LocalMute, MenuChoice::SoundboardMute]);
+            if self.offers_disable_video(place, user) {
+                choices.push(MenuChoice::DisableVideo);
+            }
         } else if in_voice && state.voice.active() && state.voice.room.as_deref() == Some(place) {
             choices.extend([MenuChoice::SelfMute, MenuChoice::SelfDeafen]);
         }
@@ -384,6 +436,18 @@ impl Application {
         let (server, _, _) = self.discord_place(place)?;
         let owner = server.owner_id.as_deref() == Some(user);
         Some((owner, server.server_permissions(user, &roles)))
+    }
+
+    /// Whether `user` is no longer in the Discord server a place names, as
+    /// far as Discord has said: it told of them leaving, or a lookup found
+    /// no such member. HaloCord's Dead members reads it (docs/halocord.md).
+    #[cfg(feature = "discord")]
+    pub fn left_server(&self, place: &str, user: &str) -> bool {
+        self.discord_place(place).is_some_and(|(server, _, _)| {
+            self.discord
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.names.read().left(&server.id, user))
+        })
     }
 
     /// Whether this account may act on another member as `permission`

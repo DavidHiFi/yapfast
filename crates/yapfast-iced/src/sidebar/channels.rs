@@ -51,6 +51,46 @@ fn themed_count_pill<'a>(
     pill.style(move |_| rounded(ground, radius)).into()
 }
 
+/// A voice channel's limit, as Discord's row shows it: how many are in it
+/// and how many it holds, two digits each, in the two halves of a pill.
+fn user_limit_pill<'a>(
+    theme: &crate::theme::Theme,
+    people: usize,
+    limit: u16,
+) -> Element<'a, Message> {
+    let half = |words: String, ground: Color, corner: iced::border::Radius| {
+        container(
+            text(words)
+                .size(ROW_COUNT.size)
+                .font(BOLD)
+                .color(theme.muted)
+                .wrapping(text::Wrapping::None),
+        )
+        .padding([0.0, 4.0])
+        .height(ROW_COUNT.height)
+        .align_y(Alignment::Center)
+        .style(move |_| rounded(ground, corner))
+    };
+    let radius = ROW_COUNT.height / 2.0;
+    let deeper = Color {
+        a: (theme.hover.a * 2.0).min(1.0),
+        ..theme.hover
+    };
+    row![
+        half(
+            format!("{people:02}"),
+            theme.hover,
+            iced::border::Radius::default().left(radius)
+        ),
+        half(
+            format!("{limit:02}"),
+            deeper,
+            iced::border::Radius::default().right(radius)
+        ),
+    ]
+    .into()
+}
+
 const THREAD_INDENT: f32 = 28.0;
 /// The stem's left edge within the row, aligned under the channel icon.
 const THREAD_STEM: f32 = 16.0;
@@ -1048,6 +1088,14 @@ impl<'a> super::View<'a> {
                 underline.width,
             ));
         }
+        if let Some(status) = &room.voice_status {
+            name = name.push(
+                elide(status.to_string())
+                    .size(theme.type_size("small", 12.0))
+                    .font(theme.font("small", REGULAR))
+                    .color(theme.muted),
+            );
+        }
         // Set after the bar: a filling child would widen the column.
         let name = name.width(if hug { Length::Shrink } else { Length::Fill });
         face = face.push(name);
@@ -1085,6 +1133,9 @@ impl<'a> super::View<'a> {
             .flatten()
         {
             face = face.push(count);
+        }
+        if room.limit > 0 {
+            face = face.push(user_limit_pill(theme, room.people.len(), room.limit));
         }
         if !room.badge.is_empty() {
             let badge = list.map(|rows| rows.meta.badge).unwrap_or_default();

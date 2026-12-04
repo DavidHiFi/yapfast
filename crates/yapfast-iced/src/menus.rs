@@ -180,6 +180,8 @@ pub enum MenuAct {
     /// Pin, or unpin.
     Pin,
     MarkUnread,
+    /// Hide the message's embeds, as Discord's Remove Embeds.
+    RemoveEmbeds,
     CopyLink,
     CopyId,
     Delete,
@@ -232,6 +234,8 @@ pub enum MenuAct {
     Plugin,
     /// The dock's Show people in the call.
     VoiceFaces,
+    /// Pause only this account's local screen-share preview.
+    PauseSharePreview,
     /// A game the detected games' menu lists, by its name in the row's
     /// `key`: never shown as the game played.
     BlockGame,
@@ -445,7 +449,7 @@ pub fn open_menu(app: &mut App, index: usize, at: Point) -> Task<Message> {
     if reacts {
         rows.push(row(MenuAct::AddReaction, "Add reaction", Icon::SmilePlus));
     }
-    if !message.reactions.is_empty() {
+    if message.reactions.iter().any(|reaction| !reaction.burst) {
         rows.push(row(MenuAct::ViewReactions, "View Reactions", Icon::Smile));
     }
     if message.can_edit && writes {
@@ -508,6 +512,10 @@ pub fn open_menu(app: &mut App, index: usize, at: Point) -> Task<Message> {
         rows.push(row(MenuAct::CopyLink, "Copy Message Link", Icon::Chain));
     }
     rows.extend(crate::halocord::message_rows(app, &message));
+    // Just above Delete, as in Discord's menu.
+    if message.can_suppress_embeds() && sent {
+        rows.push(row(MenuAct::RemoveEmbeds, "Remove Embeds", Icon::EyeOff));
+    }
     if message.can_delete && writes {
         rows.push(MenuRow {
             danger: true,
@@ -832,6 +840,11 @@ fn carry_out(app: &mut App, row: &MenuRow, ticked: Option<bool>, stays: bool) ->
             crate::layout::store(app.client.root(), "hide_voice_faces", !shown);
             focus
         }
+        MenuAct::PauseSharePreview => {
+            app.call.preview_paused = !app.call.preview_paused;
+            crate::call::stage::place_videos(app);
+            focus
+        }
         MenuAct::Plugin => {
             let item = menu.item.clone().unwrap_or_default();
             let place = menu.place.as_deref();
@@ -967,6 +980,10 @@ pub fn act(
             app.client.dispatch(Action::MarkUnread(item));
             Task::batch([app.sync(), focus])
         }
+        MenuAct::RemoveEmbeds => {
+            app.client.dispatch(Action::SuppressEmbeds(item));
+            Task::batch([app.sync(), focus])
+        }
         MenuAct::CopyLink | MenuAct::CopyId => {
             let (link, id) = app.client.state().message_link(&item).unwrap_or_default();
             let copied = if act == MenuAct::CopyLink { link } else { id };
@@ -1042,6 +1059,7 @@ pub fn act(
         | MenuAct::OpenTextLink
         | MenuAct::BlockGame
         | MenuAct::VoiceFaces
+        | MenuAct::PauseSharePreview
         | MenuAct::Plugin
         | MenuAct::FavoriteSticker => focus,
     }

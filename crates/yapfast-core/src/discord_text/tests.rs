@@ -111,6 +111,7 @@ fn live_events_echoes_and_failed_sends() {
         key: "👍".into(),
         emoji: "👍".into(),
         me: true,
+        burst: false,
         added: true,
     }));
     let edited = Message {
@@ -347,6 +348,7 @@ fn changes_render_again_only_the_messages_they_change() {
         key: "👍".into(),
         emoji: "👍".into(),
         me: false,
+        burst: false,
         added: true,
     });
     assert_eq!(kept(&open), [3, 7, 9]);

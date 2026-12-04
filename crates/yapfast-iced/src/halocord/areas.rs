@@ -49,6 +49,11 @@ impl Area {
 pub fn area(id: &str) -> Area {
     match id {
         id::STEREO
+        | id::MIC_SPAM_GUARD
+        | id::HALO_CALLS_REJOIN
+        | id::STEREO_GUARD
+        | id::VOICE_STATE_FIX
+        | id::AUTO_CAM_OFF
         | id::FAKE_MUTE
         | id::FAKE_DEAFEN
         | id::FAKE_CAMERA
@@ -76,8 +81,12 @@ pub fn area(id: &str) -> Area {
         | id::NOTIFICATION_TITLE
         | id::FAVORITE_ANYTHING
         | id::SHOW_BADGES
+        | id::NO_BULLETS
         | "fake-dms"
-        | "message-logger" => Area::Chat,
+        | "message-logger"
+        // port-messages
+        | id::BETTER_FORMATTING
+        | id::REACTION_LOGGER => Area::Chat,
         id::COPY_MENTION
         | id::COPY_MEDIA_LINK
         | id::COPY_FILE_TEXT
@@ -88,7 +97,8 @@ pub fn area(id: &str) -> Area {
         | id::COPY_PROFILE_COLORS
         | id::FIND_REPLY
         | id::SEARCH_MENU
-        | id::SONG_LINK => Area::Menus,
+        | id::SONG_LINK
+        | id::DOWNLOAD_ALL => Area::Menus,
         id::USER_AREA
         | id::RESTART
         | id::READ_ALL
@@ -108,16 +118,44 @@ pub fn area(id: &str) -> Area {
         | id::SHOW_SONG_NAME
         | id::SHOW_CONNECTIONS
         | id::LAST_ONLINE
-        | id::USER_COLORS => Area::Members,
+        | id::USER_COLORS
+        | id::DISGUISE
+        | id::FAKE_CONNECTIONS => Area::Members,
         id::PLAIN_FOLDER
         | id::INVITE_DEFAULTS
         | id::NO_PENDING_COUNT
         | id::HOME_TYPING
         | id::KEEP_CHANNEL
         | id::SERVER_COUNTS
-        | id::SERVER_SIDEBAR => Area::Servers,
-        "custom-rpc" | "animated-status" => Area::Status,
-        _ => Area::Other,
+        | id::SERVER_SIDEBAR
+        | id::MUTE_ALL_SERVERS
+        | id::NEW_GUILD_SETTINGS
+        | id::ACCOUNT_SERVER_PROFILE => Area::Servers,
+        "custom-rpc" | "animated-status" | id::PLATFORM_EMULATOR => Area::Status,
+        // port-users
+        id::LAST_ACTIVE
+        | id::NOTIFY_USER_CHANGES
+        | id::RELATIONSHIP_NOTIFIER
+        | id::BULK_FRIEND_REMOVE => Area::Members,
+        id::FOLLOW_USER => Area::Voice,
+        // port-calls2
+        id::CANCEL_FRIEND_REQUEST => Area::Menus,
+        id::VOICE_DOWNLOAD
+        | id::FAKE_DETECTOR
+        | id::ANTI_MOVE
+        | id::WHOS_WATCHING
+        | id::VOICE_BUTTONS
+        | id::SOLO_AUDIO
+        | id::RANDOM_VOICE => Area::Voice,
+        id::DM_READ_RECEIPT | id::NOTIFICATION_VOLUME | id::BIG_FILE_UPLOAD => Area::Chat,
+        // port3
+        id::DEAD_MEMBERS | id::MESSAGE_LATENCY | id::MORE_USER_TAGS => Area::Chat,
+        id::PAUSE_INVITES_FOREVER => Area::Servers,
+        id::SORT_FRIENDS => Area::Members,
+        id::MESSAGE_FETCH_TIMER => Area::Chat,
+        id::BETTER_BLOCKED_USERS => Area::Members,
+        id::DIRECT_MESSAGE_OPENER => Area::Members,
+        _ => super::port_media::area(id).unwrap_or(Area::Other),
     }
 }
 

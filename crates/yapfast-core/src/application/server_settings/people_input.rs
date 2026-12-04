@@ -102,11 +102,11 @@ impl Application {
                 None
             }
             InviteInput::Hours(hours) => {
-                if let Some(draft) = page
-                    .security
-                    .as_mut()
-                    .filter(|draft| PAUSE_HOURS.contains(&hours) && !draft.saving)
-                {
+                if let Some(draft) = page.security.as_mut().filter(|draft| {
+                    let forever = hours == crate::halocord::pause_invites_forever::FOREVER
+                        && crate::halocord::pause_invites_forever::on();
+                    (PAUSE_HOURS.contains(&hours) || forever) && !draft.saving
+                }) {
                     draft.hours = hours;
                 }
                 None

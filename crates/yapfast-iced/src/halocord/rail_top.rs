@@ -36,7 +36,7 @@ pub(super) const SERVER_COUNTS: Plugin = Plugin {
             kind: Kind::Choice {
                 names: &["Friends online", "Servers", "Both"],
                 values: &[FRIENDS, SERVERS, BOTH],
-                unless_changed: FRIENDS,
+                unless_changed: BOTH,
             },
         },
         off(
@@ -77,10 +77,15 @@ fn read_all<'a>(cx: Ctx<'a>, small: bool) -> Element<'a, Message> {
             .into()
     };
     let radius = if small { 10.0 } else { 12.0 };
+    // MochaCord: the friends count's face, edged and lit on pointing.
+    let pill = crate::style::mocha(theme).then(|| controls::pill_style(theme, true, radius));
     let press = button(face)
         .padding(0)
         .on_press(Message::Bar(crate::window_bar::Event::Halo(Press::ReadAll)))
-        .style(move |_, status| {
+        .style(move |iced_theme, status| {
+            if let Some(pill) = pill {
+                return pill(iced_theme, status);
+            }
             let fill = rounded(
                 if controls::lights(status) {
                     lit

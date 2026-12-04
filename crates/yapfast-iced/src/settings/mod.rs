@@ -29,13 +29,15 @@ pub use theme_keys::ThemeKey;
 pub use theme_page::trial_banner;
 pub mod updates;
 
-pub use pages::{HaloEvent, HaloState, Pref, block_game, message_size, open_detected_games_menu};
+#[cfg(test)]
+pub use pages::Pref;
+pub use pages::{HaloEvent, HaloState, block_game, message_size, open_detected_games_menu};
 pub mod voice;
 
 use crate::widgets::scroll_view;
 use iced::{
     Alignment, Color, Element, Length, Task,
-    widget::{Space, button, column, container, row, stack, text},
+    widget::{Space, button, column, container, row, text},
 };
 use yapfast_core::application::{Action, AppState};
 use yapfast_core::new_tags::{self, Page as NewPage};
@@ -55,6 +57,7 @@ use crate::{
 #[cfg(test)]
 pub(crate) use appearance::COLOUR_CODE as THEME_COLOUR_CODE;
 use appearance::Editor;
+#[cfg(test)]
 pub use appearance::Event as ThemeEvent;
 pub(crate) use font::FontEvent;
 
@@ -249,6 +252,8 @@ pub struct Settings {
     pub record: Option<keybinds::Recording>,
     /// How many people blocked the Discord page lists.
     pub blocked_shown: usize,
+    /// Better blocked users' search over that list.
+    pub blocked_search: String,
     /// What the desktop says of starting at sign-in and Discord's links,
     /// read as Settings opens and after each change.
     pub platform: Platform,

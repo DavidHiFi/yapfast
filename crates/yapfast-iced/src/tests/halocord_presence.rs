@@ -105,8 +105,9 @@ fn a_search_finds_the_presence_plugins_by_name_and_setting() {
     assert_eq!(find("custom rpc"), ["Custom RPC"]);
     assert_eq!(find("application id"), ["Custom RPC"]);
     assert_eq!(find("stream link"), ["Custom RPC"]);
-    assert_eq!(find("animated"), ["Animated status"]);
-    assert_eq!(find("lines"), ["Animated status"]);
+    // Lyrics status names Animated status, as both use the status line.
+    assert_eq!(find("animated"), ["Animated status", "Lyrics status"]);
+    assert_eq!(find("lines"), ["Animated status", "DM read receipt"]);
     let (mut app, _folder) = preview();
     for (query, name) in [
         ("custom rpc", "Custom RPC"),

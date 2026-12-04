@@ -167,10 +167,17 @@ impl<'a> super::View<'a> {
             .spacing(8)
             .align_y(Alignment::Center);
         if !person.elsewhere {
-            if person.video {
-                face = face.push(self.cx.look.glyph(Icon::Video, 16, theme.muted));
+            // HaloCord's fakes on this account's own row, green as its fake
+            // mute and deafen are, from the moment they're turned on.
+            let fake_local = live.is_some_and(|live| live.local);
+            let fake_camera = fake_local
+                && yapfast_core::halocord::fake_camera()
+                && live.is_some_and(|live| live.video.is_none());
+            if person.video || fake_camera {
+                let ink = if fake_camera { theme.live } else { theme.muted };
+                face = face.push(self.cx.look.glyph(Icon::Video, 16, ink));
             }
-            if person.streaming {
+            if person.streaming || (fake_local && yapfast_core::halocord::fake_stream()) {
                 let activity_themed = self
                     .cx
                     .themes
@@ -183,8 +190,14 @@ impl<'a> super::View<'a> {
                         person.id.clone(),
                     ))
                 });
-                face = face.push(controls::live_pill_in(theme, activity_themed, watch));
+                face = face.push(crate::halocord::viewers_tip(
+                    self.cx,
+                    live,
+                    controls::live_pill_in(theme, activity_themed, watch),
+                ));
             }
+            let fake_mute = fake_local && yapfast_core::halocord::fake_mute();
+            let fake_deafen = fake_local && yapfast_core::halocord::fake_deafen();
             if person.speaking_blocked {
                 face = face.push(
                     tooltip(
@@ -194,17 +207,21 @@ impl<'a> super::View<'a> {
                     )
                     .gap(4),
                 );
-            } else if person.muted || person.deafened {
+            } else if person.muted || person.deafened || fake_mute || fake_deafen {
                 let ink = if person.server_muted {
                     theme.danger
+                } else if fake_mute || fake_deafen {
+                    theme.live
                 } else {
                     theme.muted
                 };
                 face = face.push(self.cx.look.glyph(Icon::MicOff, 16, ink));
             }
-            if person.deafened {
+            if person.deafened || fake_deafen {
                 let ink = if person.server_deafened {
                     theme.danger
+                } else if fake_deafen {
+                    theme.live
                 } else {
                     theme.muted
                 };
@@ -212,6 +229,14 @@ impl<'a> super::View<'a> {
             }
             if let Some(mark) = crate::halocord::unmute_mark(self.cx, person, live) {
                 face = face.push(mark);
+            }
+            if let Some(mark) = crate::halocord::fake_detector_mark(self.cx, person, live) {
+                face = face.push(mark);
+            }
+            if pointed {
+                for button in crate::halocord::person_buttons(self.cx, person, live) {
+                    face = face.push(button);
+                }
             }
             if let Some(marks) =
                 crate::halocord::name_marks(self.cx, &person.id, crate::halocord::Place::Voice)

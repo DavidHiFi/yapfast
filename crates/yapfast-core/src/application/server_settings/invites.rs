@@ -2,10 +2,16 @@
 //! each revoked at once with its X, and Security Actions, which pauses
 //! invites and DMs for some hours.
 
-use crate::chat::{GuildSettings, InvitesAction, ServerInvite};
+use crate::{
+    chat::{GuildSettings, InvitesAction, ServerInvite},
+    halocord::pause_invites_forever::{self as forever, FOREVER},
+};
 
 /// The hours Security Actions offers to pause for, as Discord's does.
 pub const PAUSE_HOURS: [u8; 6] = [1, 2, 4, 6, 12, 24];
+
+/// The feature that pauses a server's invites with no end.
+const DISABLED: &str = "INVITES_DISABLED";
 
 /// Discord's default pause.
 const DEFAULT_PAUSE: u8 = 2;
@@ -93,7 +99,14 @@ impl InvitesPage {
 
     /// Opens Security Actions with what's paused now.
     pub(super) fn open_security(&mut self, now: u64) {
-        let was = (DEFAULT_PAUSE, self.paused(now), self.dms_paused(now));
+        // Paused until resumed opens as it is, so Save keeps it (HaloCord's
+        // Pause invites forever).
+        let hours = if forever::on() && self.settings.has(DISABLED) {
+            FOREVER
+        } else {
+            DEFAULT_PAUSE
+        };
+        let was = (hours, self.paused(now), self.dms_paused(now));
         self.security = Some(SecurityDraft {
             hours: was.0,
             invites: was.1,
@@ -124,6 +137,13 @@ impl InvitesPage {
     pub(super) fn paused_now(&mut self, result: Result<(Option<u64>, Option<u64>), String>) {
         match result {
             Ok((invites, dms)) => {
+                // Paused until resumed sets the feature; resuming takes it off.
+                if let Some(draft) = &self.security {
+                    self.settings.features.retain(|feature| feature != DISABLED);
+                    if draft.invites && draft.hours == FOREVER {
+                        self.settings.features.push(DISABLED.to_owned());
+                    }
+                }
                 self.settings.invites_paused_until = invites;
                 self.settings.dms_paused_until = dms;
                 self.security = None;

@@ -200,7 +200,7 @@ const DROP_EDGE: f32 = 6.0;
 /// How opaque the dragged tile's face is.
 const DRAGGED: f32 = 0.5;
 /// Discord's colour for a folder that wasn't given one.
-const FOLDER_COLOR: u32 = 0x5865f2;
+pub(crate) const FOLDER_COLOR: u32 = 0x5865f2;
 /// The pill at the rail's edge: open, pointed at, unread.
 const PILL_OPEN: f32 = 40.0;
 const PILL_POINTED: f32 = 20.0;
@@ -1758,11 +1758,23 @@ impl<'a> View<'a> {
     fn logo_tile(self, lit: bool) -> Element<'a, Message> {
         let theme = self.cx.look.theme;
         let ground = if lit { theme.active } else { theme.raised };
+        // MochaCord: the friends count's face, edged and lit on pointing.
+        let pill = crate::style::mocha(theme).then(|| crate::style::pill(theme, RADIUS));
         self.cx
             .look
             .drawn(Icon::HaloLogo, 26)
             .boxed(TILE)
-            .style(move |_| rounded(ground, RADIUS))
+            .style(move |_| match pill {
+                Some(pill) => {
+                    let (background, border) = pill.face(lit, false, false);
+                    container::Style {
+                        background,
+                        border,
+                        ..Default::default()
+                    }
+                }
+                None => rounded(ground, RADIUS),
+            })
             .into()
     }
 

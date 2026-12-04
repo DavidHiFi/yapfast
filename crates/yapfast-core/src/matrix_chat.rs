@@ -607,6 +607,8 @@ impl Matrix {
             | Command::SendPoll { .. }
             | Command::EndPoll { .. }
             | Command::Voters { .. } => {}
+            // Matrix's messages have no embeds to hide.
+            Command::SuppressEmbeds { .. } => {}
             // Yapfast pins only Discord's messages.
             Command::Pin { .. } => {}
             // Matrix's attachments have no address, which copying asks for.
@@ -2101,6 +2103,7 @@ async fn publish_timeline(
                 key: key.clone(),
                 count: senders.len(),
                 mine: own.as_ref().is_some_and(|own| senders.contains_key(own)),
+                burst: false,
             })
             .collect();
         message.delivery = match event.send_state() {
@@ -3086,6 +3089,7 @@ mod tests {
                                 key: "👍".into(),
                                 count: 1,
                                 mine: true,
+                                burst: false,
                             }]
                 })
             })

@@ -625,6 +625,51 @@ fn a_messages_menu_takes_its_apps_in_place_once_they_come() {
 }
 
 #[test]
+fn remove_embeds_shows_for_a_message_with_embeds_and_hides_them() {
+    use std::sync::Arc;
+    use yapfast_core::chat::{ChatMessage, Embed};
+    let (mut app, _folder) = discord_server(0, |_, _| {});
+    app.client
+        .dispatch(Action::Navigate(Navigation::Server(SERVER.into())));
+    app.client.dispatch(Action::SelectRoom(GENERAL.into()));
+    let said = |item: &str, embeds: Vec<Embed>| {
+        Arc::new(ChatMessage {
+            item: item.into(),
+            author: "Sam".into(),
+            body: "https://example.com".into(),
+            timestamp: 1,
+            can_delete: true,
+            embeds,
+            ..Default::default()
+        })
+    };
+    let link = Embed {
+        title: "Example".into(),
+        ..Default::default()
+    };
+    super::change(&mut app, |state| {
+        state.messages = Arc::new(vec![said("d:1", vec![link]), said("d:2", Vec::new())]);
+    });
+    let _ = crate::menus::open_menu(&mut app, 1, Point::new(400.0, 300.0));
+    assert!(
+        !labels(&app).contains(&"Remove Embeds".to_owned()),
+        "nothing to hide"
+    );
+    let _ = crate::menus::open_menu(&mut app, 0, Point::new(400.0, 300.0));
+    app.client.sent.clear();
+    let remove = index(&app, "Remove Embeds");
+    let _ = crate::menus::choose(&mut app, remove);
+    assert!(
+        matches!(
+            app.client.sent.as_slice(),
+            [Command::SuppressEmbeds { room, item }] if room == GENERAL && item == "d:1"
+        ),
+        "Remove Embeds sends the command"
+    );
+    assert!(app.win.menu.is_none(), "the menu closes");
+}
+
+#[test]
 fn a_menus_keys_pass_over_greyed_rows_and_clicks_on_them_do_nothing() {
     use crate::menus::{Menu, MenuAct, MenuRow};
     use yapfast_core::application::MenuChoice;
@@ -1137,6 +1182,7 @@ fn a_folders_menu_changes_its_servers_together_and_lists_them() {
             "Mark folder as read",
             "Mute folder",
             "Notification settings",
+            "Folder settings",
             "Servers"
         ]
     );
@@ -1154,7 +1200,7 @@ fn a_folders_menu_changes_its_servers_together_and_lists_them() {
             ("Suppress all role @mentions".into(), Check::Box(true)),
         ]
     );
-    let servers = &app.win.menu.as_ref().unwrap().rows[3].submenu;
+    let servers = &app.win.menu.as_ref().unwrap().rows[index(&app, "Servers")].submenu;
     assert_eq!(
         (servers[0].label.as_ref(), servers[0].subtitle.as_deref()),
         ("Test", Some("Only @mentions")),
@@ -1192,7 +1238,8 @@ fn a_folders_menu_changes_its_servers_together_and_lists_them() {
     // A right click on a server of its list opens that server's own
     // choices beside it, which change it alone and keep the menu open.
     open(&mut app);
-    let _ = app.update(Message::Menu(crate::menus::Event::Choose(3)));
+    let servers = index(&app, "Servers");
+    let _ = app.update(Message::Menu(crate::menus::Event::Choose(servers)));
     let _ = app.update(Message::Menu(crate::menus::Event::SideOpen(0)));
     let side: Vec<(String, Check)> = app
         .win

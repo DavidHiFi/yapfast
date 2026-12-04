@@ -768,6 +768,15 @@ impl Tracker {
                 };
                 self.voice_start(id, start_time(&data["voice_start_time"]))
             }
+            Event::VoiceChannelStatusUpdate => {
+                let (Some(guild), Some(id)) = (data["guild_id"].as_str(), data["id"].as_str())
+                else {
+                    return false;
+                };
+                self.server_mut(guild).is_some_and(|server| {
+                    server.set_voice_status(id, crate::ready::voice_status(&data["status"]))
+                })
+            }
             // The answer to op 43, which lists each of the server's voice
             // channels, with a start time only while one is busy.
             // The answer is whole: a voice channel of the server it gives no
@@ -801,6 +810,28 @@ impl Tracker {
                 }
                 for (channel, started) in given {
                     changed |= self.voice_start(channel, Some(started));
+                }
+                // Each channel's status, which it gives with or without one.
+                if let Some(server) = data["guild_id"]
+                    .as_str()
+                    .and_then(|guild| self.servers.iter().position(|server| server.id == guild))
+                {
+                    for channel in data["channels"].as_array().into_iter().flatten() {
+                        if let Some(id) = channel["id"].as_str()
+                            && channel.get("status").is_some()
+                        {
+                            let status = crate::ready::voice_status(&channel["status"]);
+                            let known = &self.servers[server];
+                            if known
+                                .voice_channels
+                                .iter()
+                                .any(|known| known.id == id && known.status != status)
+                            {
+                                changed |= Arc::make_mut(&mut self.servers[server])
+                                    .set_voice_status(id, status);
+                            }
+                        }
+                    }
                 }
                 changed
             }
@@ -1011,6 +1042,11 @@ impl Tracker {
                 };
                 for member in data["members"].as_array().into_iter().flatten() {
                     self.learn_member(guild, member);
+                }
+                // Asked by id, those who aren't members come back here.
+                let gone = data["not_found"].as_array().into_iter().flatten();
+                for user in gone.filter_map(Value::as_str) {
+                    self.write_names().not_found(guild, user);
                 }
                 true
             }
@@ -1428,6 +1464,25 @@ impl Tracker {
             folder,
             before,
         )?;
+        self.show_server_list(patch)
+    }
+
+    /// Names and colours a folder of the server list, as
+    /// [`settings::edit_folder`] does.
+    pub(super) fn edit_folder(
+        &mut self,
+        folder: &str,
+        name: Option<&str>,
+        color: Option<u32>,
+    ) -> Option<super::ServerListWrite> {
+        let joined = self.servers.iter().map(|server| server.id.as_str());
+        let patch = settings::edit_folder(&self.server_list, joined, folder, name, color)?;
+        self.show_server_list(patch)
+    }
+
+    /// Shows the server list a patch writes before Discord agrees, with
+    /// what to put back if it refuses; none when it changes nothing.
+    fn show_server_list(&mut self, patch: String) -> Option<super::ServerListWrite> {
         let shown = settings::server_list(&patch)?;
         if *self.server_list == shown {
             return None;
@@ -1692,12 +1747,13 @@ impl Tracker {
         requests.sort_by(|(_, a), (_, b)| b.0.cmp(&a.0).then_with(|| b.2.cmp(&a.2)));
         requests
             .into_iter()
-            .map(|(user, (incoming, spam, _))| FriendRequest {
+            .map(|(user, (incoming, spam, since))| FriendRequest {
                 user_id: user.clone(),
                 name: names.user_name(user).unwrap_or("Discord user").to_owned(),
                 avatar: names.avatar(None, user),
                 incoming: *incoming,
                 spam: *spam,
+                since: crate::message::iso_ms(since),
             })
             .collect()
     }
@@ -2354,6 +2410,61 @@ mod tests {
     }
 
     #[test]
+    fn keeps_each_voice_channels_status_through_its_updates() {
+        let ready = json!({
+            "user": {"id": "1"},
+            "guilds": [{"id": "10", "properties": {"name": "Test"}, "channels": [
+                {"id": "11", "name": "Lounge", "type": 2, "position": 0, "status": "Movie night"},
+                {"id": "12", "name": "Games", "type": 2, "position": 1},
+            ]}],
+        });
+        let mut tracker = Tracker::from_ready("1".into(), &ready, Default::default());
+        let status = |tracker: &Tracker, id: &str| {
+            tracker.servers[0]
+                .voice_channels
+                .iter()
+                .find(|channel| channel.id == id)
+                .and_then(|channel| channel.status.as_deref().map(str::to_owned))
+        };
+        assert_eq!(status(&tracker, "11").as_deref(), Some("Movie night"));
+        assert_eq!(status(&tracker, "12"), None);
+
+        assert!(tracker.apply(
+            &Event::VoiceChannelStatusUpdate,
+            &json!({"id": "12", "guild_id": "10", "status": "Ranked :fire:"}),
+        ));
+        assert_eq!(status(&tracker, "12").as_deref(), Some("Ranked :fire:"));
+        assert!(
+            !tracker.apply(
+                &Event::VoiceChannelStatusUpdate,
+                &json!({"id": "12", "guild_id": "10", "status": "Ranked :fire:"}),
+            ),
+            "the same status changes nothing"
+        );
+        // A rename keeps it, as CHANNEL_UPDATE carries no status.
+        assert!(tracker.apply(
+            &Event::ChannelUpdate,
+            &json!({"id": "12", "guild_id": "10", "name": "Games 2", "type": 2, "position": 1}),
+        ));
+        assert_eq!(status(&tracker, "12").as_deref(), Some("Ranked :fire:"));
+        // CHANNEL_INFO gives each channel's, cleared ones as null.
+        assert!(tracker.apply(
+            &Event::ChannelInfo,
+            &json!({"guild_id": "10", "channels": [
+                {"id": "11", "status": null},
+                {"id": "12", "status": "Ranked"},
+            ]}),
+        ));
+        assert_eq!(status(&tracker, "11"), None);
+        assert_eq!(status(&tracker, "12").as_deref(), Some("Ranked"));
+        assert!(tracker.apply(
+            &Event::VoiceChannelStatusUpdate,
+            &json!({"id": "12", "guild_id": "10", "status": ""}),
+        ));
+        assert_eq!(status(&tracker, "12"), None, "an empty one clears it");
+    }
+
+    #[test]
     fn keeps_when_voice_channels_sessions_started() {
         let ready = json!({
             "user": {"id": "1"},
@@ -2868,7 +2979,7 @@ mod tests {
             order(&tracker),
             ["Echo", "Bravo", "Delta", "Alpha", "Charlie"]
         );
-        assert_eq!(tracker.snapshot().folders, [games.clone()]);
+        assert_eq!(tracker.snapshot().folders, std::slice::from_ref(&games));
 
         // A drag on the rail shows at once, before Discord agrees.
         let moved = settings::write_server_list(&[
@@ -2934,14 +3045,14 @@ mod tests {
         let change = tracker.file_server("50", false, "7", true, None).unwrap();
         assert_eq!(
             order(&tracker),
-            ["Bravo", "Delta", "Alpha", "Echo", "Charlie"]
+            ["Charlie", "Bravo", "Delta", "Alpha", "Echo"]
         );
         assert_eq!(tracker.snapshot().folders[0].servers, ["40", "10", "50"]);
 
         assert!(tracker.restore_server_list(change));
         assert_eq!(
             order(&tracker),
-            ["Echo", "Bravo", "Delta", "Alpha", "Charlie"]
+            ["Echo", "Charlie", "Bravo", "Delta", "Alpha"]
         );
         assert_eq!(tracker.snapshot().folders[0].servers, ["40", "10"]);
 
@@ -3021,6 +3132,23 @@ mod tests {
                 .map(|request| (request.name.clone(), request.incoming, request.spam))
                 .collect()
         };
+        // Each keeps when it was sent, for SortFriends' dates.
+        let since: Vec<_> = tracker
+            .snapshot()
+            .friend_requests
+            .iter()
+            .map(|request| request.since)
+            .collect();
+        assert_eq!(
+            since,
+            [
+                "2026-10-03T10:00:00+00:00",
+                "2026-10-01T10:00:00+00:00",
+                "2026-10-02T10:00:00+00:00"
+            ]
+            .map(crate::message::iso_ms)
+        );
+        assert!(since.iter().all(Option::is_some));
         assert_eq!(
             listed(&mut tracker),
             [

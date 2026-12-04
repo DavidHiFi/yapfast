@@ -281,9 +281,8 @@ pub fn press(app: &mut App, press: Press) -> Task<Message> {
 }
 
 // The User area's card: the room its name keeps beside the mic, the
-// headphones and Settings, how many plugin buttons fit on the row above it,
-// the tray for the rest, and the name cut to its room (`account::view`
-// calls these).
+// headphones and Settings, how many rows its plugin buttons need, and the
+// name cut to its room (`account::view` calls these).
 
 /// The gap between the buttons beside the name, and the least the name
 /// keeps beside them (its padding included) before they take the compact
@@ -296,13 +295,12 @@ const PLUGIN_LEAST: f32 = 32.0;
 const PLUGIN_GAP: f32 = 4.0;
 const PLUGIN_INSET: f32 = 8.0;
 
-/// How the card is shared: how many plugin buttons stay on the row above
-/// the name, whether the rest sit in the tray, and the room left for the
-/// name's words.
+/// How the card is shared: the plugin buttons' rows above the name and how
+/// many each holds, and the room left for the name's words.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Fit {
-    pub inline: usize,
-    pub more: bool,
+    pub per_row: usize,
+    pub rows: usize,
     pub name_room: f32,
     /// The card is too narrow for the full size (the sidebar dragged to
     /// its least): the buttons beside the name take the compact size.
@@ -322,8 +320,8 @@ fn card_width(ctx: crate::ctx::Ctx<'_>, compact: bool) -> f32 {
 
 /// Shares the card: beside the name the avatar, the mic and the headphones
 /// with their carets, Reconnect while offline, and Settings always; above
-/// it as many of the `extras` (the plugin buttons) as keep
-/// [`PLUGIN_LEAST`] each, the rest behind the tray's button.
+/// it the `extras` (the plugin buttons), [`PLUGIN_LEAST`] each at the
+/// least, in as many rows as they take.
 pub(crate) fn card_fit(
     ctx: crate::ctx::Ctx<'_>,
     compact: bool,
@@ -347,7 +345,7 @@ pub(crate) fn shared(
     extras: usize,
     reconnect: bool,
 ) -> Fit {
-    let (inline, more) = plugin_row(card, extras);
+    let (per_row, rows) = plugin_rows(card, extras);
     let tried = beside_name(card, compact, compact, carets, reconnect);
     let (name_room, small) = if compact || tried.0 + 12.0 >= NAME_LEAST {
         tried
@@ -355,24 +353,21 @@ pub(crate) fn shared(
         beside_name(card, compact, true, carets, reconnect)
     };
     Fit {
-        inline,
-        more,
+        per_row,
+        rows,
         name_room,
         small,
     }
 }
 
-/// How many of `extras` plugin buttons stay on the row above the name,
-/// [`PLUGIN_LEAST`] each at the least, and whether the rest go in the tray:
-/// then the row's last place is the tray's button.
-fn plugin_row(card: f32, extras: usize) -> (usize, bool) {
+/// How many of `extras` plugin buttons go on each row above the name, and
+/// the rows they take: as many as keep [`PLUGIN_LEAST`] each, shared out
+/// evenly so the last row isn't left with one.
+fn plugin_rows(card: f32, extras: usize) -> (usize, usize) {
     let room = card - 2.0 * PLUGIN_INSET;
     let places = (((room + PLUGIN_GAP) / (PLUGIN_LEAST + PLUGIN_GAP)).floor() as usize).max(1);
-    if extras <= places {
-        (extras, false)
-    } else {
-        (places - 1, true)
-    }
+    let rows = extras.div_ceil(places);
+    (extras.div_ceil(rows.max(1)), rows)
 }
 
 /// The room the name's words keep beside the card's own buttons at their
@@ -404,51 +399,6 @@ fn beside_name(
         + GAP * (items - 1) as f32;
     // The names' padding is 6 px a side.
     ((room - controls - 12.0).max(0.0), small)
-}
-
-/// The tray, while it's open or drawn going and the card has buttons in
-/// it: those buttons in a row on a menu's panel, its foot 4 px above the
-/// card and its right edge at the card's, growing in as popups do.
-pub fn card_tray<'a>(ctx: crate::ctx::Ctx<'a>) -> Option<iced::Element<'a, Message>> {
-    if !ctx.account_more && !ctx.tray_leaving {
-        return None;
-    }
-    let compact = ctx.layout.halocord.dock().compact;
-    let buttons = account::plugin_buttons(ctx);
-    let (inline, more) = plugin_row(card_width(ctx, compact), buttons.len());
-    if !more {
-        return None;
-    }
-    let hidden: Vec<_> = buttons.into_iter().skip(inline).collect();
-    let count = hidden.len();
-    let line = hidden.into_iter().fold(
-        iced::widget::Row::new().spacing(PLUGIN_GAP),
-        |line, (icon, label, ink, message)| {
-            line.push(account::plugin_button(ctx, icon, label, ink, message))
-        },
-    );
-    let width = count as f32 * PLUGIN_LEAST + (count - 1) as f32 * PLUGIN_GAP + 12.0;
-    let tray = iced::widget::container(line)
-        .width(width)
-        .padding(6)
-        .style(crate::controls::menu_panel(ctx.look.theme));
-    let right = account::INSET
-        + if compact {
-            crate::rail::width(ctx.layout)
-        } else {
-            0.0
-        }
-        + card_width(ctx, compact);
-    let bottom = ctx.look.window.height - account::full_height(ctx) - account::INSET - 4.0;
-    Some(
-        crate::widgets::Place::new(
-            crate::widgets::motion::grow(iced::widget::opaque(tray)),
-            iced::Point::new((right - width).max(account::INSET), bottom),
-            8.0,
-        )
-        .anchor(crate::widgets::Anchor::Bottom)
-        .into(),
-    )
 }
 
 /// How wide `words` are on one line, at `size` in `font`.

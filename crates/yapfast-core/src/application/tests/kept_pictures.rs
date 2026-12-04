@@ -384,6 +384,41 @@ fn server_tag_badges_on_screen_stay_with_the_avatars() {
 }
 
 #[test]
+fn voice_channel_people_keep_their_server_tag_badges() {
+    let mut app = connected();
+    app.state.navigation = Navigation::Server("friends".into());
+    let badge = "https://cdn.discordapp.com/clan-badges/10/peep.png?size=32";
+    let room = app
+        .state
+        .rooms
+        .iter_mut()
+        .map(Arc::make_mut)
+        .find(|room| room.id == "lounge")
+        .expect("the test voice channel");
+    room.people = vec![chat::VoicePerson {
+        id: "7".into(),
+        name: "Loud".into(),
+        tag: Some(chat::ServerTag {
+            text: "PEEP".into(),
+            badge: Some(badge.into()),
+            guild: std::num::NonZeroU64::new(10),
+        }),
+        ..Default::default()
+    }];
+    for url in std::iter::once(badge.to_owned()).chain((0..KEPT_PICTURES).map(|i| i.to_string())) {
+        app.requested_pictures.insert(url.clone());
+        app.apply(Event::Picture {
+            url,
+            picture: Arc::new(Picture::default()),
+        });
+    }
+    assert!(
+        app.state.pictures.contains_key(badge),
+        "the tag badge stays"
+    );
+}
+
+#[test]
 fn avatars_stay_only_near_the_rows_on_screen() {
     let mut app = connected();
     // A busy channel followed for a while: each message someone else's.

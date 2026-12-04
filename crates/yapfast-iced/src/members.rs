@@ -2051,7 +2051,7 @@ impl<'a> View<'a> {
                 self.cx,
                 yapfast_core::themes::package::art::ArtSurface::Members,
                 frame,
-                line.into(),
+                line,
                 (height.min(22.0) - 4.0).max(0.0),
                 if fill_width { 22.0 } else { 24.0 },
                 fill_width,
@@ -2230,10 +2230,12 @@ impl<'a> View<'a> {
             Some(custom) => faded(custom, opacity),
             None => themed_ink.map_or(stock_color, |colour| faded(colour, opacity)),
         };
+        // HaloCord's Disguise (docs/halocord.md): the name you gave them.
+        let shown = crate::halocord::disguised(self.cx, &look.id, &look.name);
         let marked = self.cx.themes.marked(
             &theme.id,
             yapfast_core::themes::chrome::Place::Member,
-            &look.name,
+            &shown,
         );
         // A theme's mark by the member's group, such as `@` and `+`.
         let marked = match mark {

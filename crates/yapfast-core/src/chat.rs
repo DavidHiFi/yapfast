@@ -211,8 +211,9 @@ pub enum Reacts {
 }
 
 /// What a Discord channel's icon shows besides its being text, voice, a
-/// forum or a thread, as Discord's client draws it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+/// forum or a thread, as Discord's client draws it, and what a voice
+/// channel's row adds: its limit and its status.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ChannelMark {
     pub kind: MarkKind,
     /// @everyone may not see it, or may not connect to a voice channel,
@@ -220,6 +221,22 @@ pub struct ChannelMark {
     pub private: bool,
     /// Age-restricted, which a warning sign on the icon shows.
     pub age_restricted: bool,
+    /// How many people a voice channel holds, which its row shows beside
+    /// how many are in it; 0 for no limit.
+    pub user_limit: u16,
+    /// This account may join the voice channel when it's full, as those who
+    /// may move members can.
+    pub joins_full: bool,
+    /// A voice channel's status, the line its members set under its name.
+    pub status: Option<Arc<str>>,
+}
+
+impl ChannelMark {
+    /// A voice channel holding as many as its limit lets in, which this
+    /// account may not join.
+    pub fn full_for_me(&self, people: usize) -> bool {
+        self.user_limit > 0 && people >= usize::from(self.user_limit) && !self.joins_full
+    }
 }
 
 /// The kinds of Discord channel with an icon of their own.
@@ -279,6 +296,8 @@ pub struct FriendRequest {
     pub incoming: bool,
     /// Discord took it for spam.
     pub spam: bool,
+    /// When it was sent, in Unix milliseconds, when Discord says.
+    pub since: Option<u64>,
 }
 
 /// Someone the Discord account blocked, as the blocked list shows them.
@@ -1556,6 +1575,9 @@ pub struct Reaction {
     pub key: String,
     pub count: usize,
     pub mine: bool,
+    /// A Discord super reaction: a chip of its own after the normal one
+    /// with the same `key`, which a click doesn't change.
+    pub burst: bool,
 }
 
 /// Someone who reacted to a message, as a list of them shows them.
@@ -2271,6 +2293,13 @@ impl ChatMessage {
         self.mentions_me || (self.replies_to_me && new)
     }
 
+    /// Whether its menu offers Remove Embeds, as Discord's does: a sent
+    /// Discord message showing embeds that this account may delete, so its
+    /// own or any where it may manage messages.
+    pub fn can_suppress_embeds(&self) -> bool {
+        self.item.starts_with("d:") && !self.embeds.is_empty() && self.can_delete
+    }
+
     /// Custom emoji shown by this message's body, reactions and reply quote.
     pub fn all_emoji(&self) -> impl Iterator<Item = &CustomEmoji> {
         self.emoji
@@ -2413,6 +2442,12 @@ pub enum Command {
     SendPoll {
         room: String,
         poll: NewPoll,
+    },
+    /// Hide a Discord message's embeds, as its Remove Embeds does. The
+    /// message comes again without them.
+    SuppressEmbeds {
+        room: String,
+        item: String,
     },
     /// Close this account's Discord poll now.
     EndPoll {
@@ -3023,6 +3058,9 @@ pub enum DiscordCommand {
         room: String,
         query: String,
     },
+    /// Ask Discord which devices this account is logged in on;
+    /// [`Event::LoginSessions`] follows.
+    LoginSessions,
     /// Accept a Discord message request, or ignore it.
     AnswerRequest {
         room: String,
@@ -3191,6 +3229,15 @@ pub enum DiscordCommand {
         room: String,
         join: bool,
         location: &'static str,
+    },
+    /// Close a Discord thread, by its room id, or open it again, by
+    /// `archived`, and lock it or unlock it by `locked`; one left out stays.
+    /// Snapshots show it once Discord confirms it, and a failure comes back
+    /// as [`Event::Error`].
+    EditThread {
+        room: String,
+        archived: Option<bool>,
+        locked: Option<bool>,
     },
     /// Move a Discord server's channels and categories, by the server's id,
     /// as dragging them in its channel list does, locking the permissions
@@ -3385,6 +3432,14 @@ pub enum DiscordCommand {
         target: String,
         folder: bool,
         before: Option<bool>,
+    },
+    /// Names and colours a folder of the server list, by Discord's id for
+    /// it, everywhere the account is signed in: a name of none, and the
+    /// default colour, `None`; [`Event::FolderEdited`] follows.
+    EditFolder {
+        folder: String,
+        name: Option<String>,
+        color: Option<u32>,
     },
     /// Share the game the Discord account plays, or stop;
     /// [`Event::ShowGameSet`] follows.
@@ -4265,6 +4320,7 @@ impl Command {
             | Command::Vote { room, .. }
             | Command::SendPoll { room, .. }
             | Command::EndPoll { room, .. }
+            | Command::SuppressEmbeds { room, .. }
             | Command::Voters { room, .. }
             | Command::RemoveReactor { room, .. }
             | Command::Delete { room, .. }
@@ -4514,8 +4570,13 @@ pub enum Event {
     CustomStatusSet(Result<(), String>),
     /// Whether [`DiscordCommand::SetStatus`] changed it, or why not.
     StatusSet(Result<(), String>),
+    /// The devices the account is logged in on, each as its id and a short
+    /// description, or why they couldn't be listed.
+    LoginSessions(Result<Vec<(String, String)>, String>),
     /// Whether the account's server folders were saved.
     ServerFiled(Result<(), String>),
+    /// Whether [`DiscordCommand::EditFolder`] went through, or why not.
+    FolderEdited(Result<(), String>),
     /// Whether [`DiscordCommand::FavoriteChannel`] was saved, or why not.
     ChannelFavorited(Result<(), String>),
     /// Whether [`DiscordCommand::ShowGame`] changed it, or why not.

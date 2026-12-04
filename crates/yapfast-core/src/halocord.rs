@@ -15,14 +15,44 @@ pub mod embedded_urls;
 pub mod fake_dms;
 pub mod favorite_anything;
 pub mod fix_file_extensions;
+pub mod gif_transfer;
 pub mod message_logger;
+pub mod mute_all_servers;
+pub mod new_guild_settings;
 pub mod new_user;
+pub mod no_bullets;
 pub mod notification_title;
 pub mod quick_mention;
 pub mod send_timestamps;
 pub mod staff;
 pub mod themes;
+pub mod toast_notifications;
 pub mod universal_mention;
+// port-messages
+pub mod better_formatting;
+pub mod download_all;
+pub mod reaction_logger;
+// port-users
+pub mod bulk_friend_remove;
+pub mod last_active;
+pub mod relationship_notifier;
+pub mod watch_user;
+// own3
+pub mod auto_cam_off;
+pub mod guard_notices;
+pub mod last_call;
+pub mod mic_guard;
+pub mod stereo_guard;
+pub mod voice_state_fix;
+// port3
+pub mod better_blocked_users;
+pub mod dead_members;
+pub mod direct_message_opener;
+pub mod message_fetch_timer;
+pub mod message_latency;
+pub mod more_user_tags;
+pub mod pause_invites_forever;
+pub mod sort_friends;
 
 use crate::{
     application::{Action, Application, Effect, INVITE_AGES, INVITE_USES},
@@ -151,6 +181,12 @@ static FAKE_MUTE: AtomicBool = AtomicBool::new(false);
 static FAKE_DEAF: AtomicBool = AtomicBool::new(false);
 static FAKE_CAMERA: AtomicBool = AtomicBool::new(false);
 static FAKE_STREAM: AtomicBool = AtomicBool::new(false);
+static FAKE_CHANGED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// Waits for a fake voice or media setting to change.
+pub async fn fake_changed() {
+    FAKE_CHANGED.notified().await;
+}
 
 /// Makes others see this account's camera or Go Live as on, whatever it
 /// really is: the voice state sent to Discord says so, with no camera and
@@ -159,12 +195,23 @@ static FAKE_STREAM: AtomicBool = AtomicBool::new(false);
 pub fn set_fake_media(camera: bool, stream: bool) {
     FAKE_CAMERA.store(camera, Ordering::Relaxed);
     FAKE_STREAM.store(stream, Ordering::Relaxed);
+    FAKE_CHANGED.notify_one();
 }
 
 /// Whether the voice state should say this account's camera is on while it
 /// isn't (Fake camera).
 pub fn fake_camera() -> bool {
     FAKE_CAMERA.load(Ordering::Relaxed)
+}
+
+/// Whether Fake mute is active.
+pub fn fake_mute() -> bool {
+    FAKE_MUTE.load(Ordering::Relaxed)
+}
+
+/// Whether Fake deafen is active.
+pub fn fake_deafen() -> bool {
+    FAKE_DEAF.load(Ordering::Relaxed)
 }
 
 /// Whether the voice state should say this account is going live while it
@@ -180,6 +227,7 @@ pub fn fake_stream() -> bool {
 pub fn set_fake_voice(mute: bool, deaf: bool) {
     FAKE_MUTE.store(mute, Ordering::Relaxed);
     FAKE_DEAF.store(deaf, Ordering::Relaxed);
+    FAKE_CHANGED.notify_one();
     // A call joined meanwhile says deafened from its first voice state.
     #[cfg(feature = "discord")]
     yapfast_discord::halocord::set_fake_deafen(deaf);
@@ -292,6 +340,16 @@ pub trait Hooks: Sync {
 
     /// Hook 5: One of this plugin's person menu rows was chosen for `user`.
     fn person_pick(&self, _action: &str, _user: &str) -> Picked {
+        Picked::default()
+    }
+
+    /// Hook 5: Rows for a server's menu (`server` is its id), as action and label.
+    fn server_menu(&self, _server: &str, _app: &Application) -> Vec<(&'static str, &'static str)> {
+        Vec::new()
+    }
+
+    /// Hook 5: One of this plugin's server menu rows was chosen for `server`.
+    fn server_pick(&self, _action: &str, _server: &str, _app: &Application) -> Picked {
         Picked::default()
     }
 
@@ -418,6 +476,16 @@ pub fn person_menu(user: &str) -> Vec<(String, &'static str)> {
 /// Hook 5: What the person menu's row with `key` does for `user`.
 pub fn person_pick(key: &str, user: &str) -> Picked {
     pick_with(key, |hooks, action| hooks.person_pick(action, user))
+}
+
+/// Hook 5: The plugins' rows for a server's menu, keyed as [`menu`]'s are.
+pub fn server_menu(server: &str, app: &Application) -> Vec<(String, &'static str)> {
+    rows_of(|hooks| hooks.server_menu(server, app))
+}
+
+/// Hook 5: What the server menu's row with `key` does for `server`.
+pub fn server_pick(key: &str, server: &str, app: &Application) -> Picked {
+    pick_with(key, |hooks, action| hooks.server_pick(action, server, app))
 }
 
 /// Hook 5: The plugins' rows for the menu of attachment `at` of `message`, keyed

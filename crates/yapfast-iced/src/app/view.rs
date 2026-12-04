@@ -193,6 +193,23 @@ impl App {
                 column![Space::new().height(Length::Fill), account]
             ]
             .into()
+        } else if crate::style::mocha(&self.theme)
+            && self.layout.halocord.dock().compact
+            && !navigation_right
+        {
+            // Compact on MochaCord: the dock is a rounded card under the
+            // channel list only, and the rail runs the full height.
+            let foot: Element<'_, Message> = foot.push(account).into();
+            let foot = crate::account::card_dock(self.ctx(), foot);
+            row![
+                rail_view
+                    .take()
+                    .unwrap_or_else(|| Space::new().width(0).into()),
+                column![sidebar_view.height(Length::Fill), foot]
+                    .width(crate::sidebar::width(&self.layout, &self.theme)),
+            ]
+            .height(Length::Fill)
+            .into()
         } else {
             let navigation_body = if navigation_right {
                 row![sidebar_view]
@@ -507,16 +524,6 @@ impl App {
                     .into_iter()
                     .map(|layer| self.popup(L(Layer::TagCard), layer)),
             );
-        }
-        if let Some(tray) = crate::halocord::card_tray(self.ctx()) {
-            // Going, it takes no click outside it.
-            if self.account_more {
-                layers = layers.push(outside(
-                    Message::Account(crate::account::Event::More(false)),
-                    false,
-                ));
-            }
-            layers = layers.push(self.popup(L(Layer::CardTray), tray));
         }
         if let Some(popover) = crate::status::popover_view(&self.status, self.ctx()) {
             layers = layers

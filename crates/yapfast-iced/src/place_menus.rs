@@ -195,6 +195,10 @@ fn place_menu(
     if folder && !header {
         rows.extend(folder_rows(app, id, &folder_known, twelve));
     }
+    // HaloCord's server rows (docs/halocord.md).
+    if server && !header && !rows.is_empty() {
+        rows.extend(crate::halocord::server_rows(app, id));
+    }
     if rows.is_empty() {
         return Task::none();
     }
@@ -298,6 +302,7 @@ pub fn choose_place(app: &mut App, place: String, choice: MenuChoice) -> Task<Me
         MenuChoice::LeaveGroup => Action::AskLeaveGroup(place),
         MenuChoice::EditServerProfile => Action::EditServerProfile(place),
         MenuChoice::ServerSettings => Action::OpenServerSettings(place),
+        MenuChoice::FolderSettings => Action::OpenFolderSettings(place),
         MenuChoice::EditChannel => Action::OpenChannelSettings(place),
         MenuChoice::Invite => Action::OpenInvite(place),
         MenuChoice::PinChannel | MenuChoice::UnpinChannel => Action::PinChannel {
@@ -333,6 +338,13 @@ pub fn choose_place(app: &mut App, place: String, choice: MenuChoice) -> Task<Me
             room: place,
             join: choice == MenuChoice::JoinThread,
             location: "Context Menu",
+        },
+        MenuChoice::CloseThread
+        | MenuChoice::OpenThread
+        | MenuChoice::LockThread
+        | MenuChoice::UnlockThread => Action::EditThread {
+            room: place,
+            choice,
         },
         MenuChoice::CopyLink => return iced::clipboard::write(network_link(&place)),
         MenuChoice::CopyId => return iced::clipboard::write(network_id(&place).to_owned()),
@@ -865,6 +877,10 @@ pub fn group_of(choice: MenuChoice) -> u8 {
         | MenuChoice::CopyId
         | MenuChoice::JoinThread
         | MenuChoice::LeaveThread
+        | MenuChoice::CloseThread
+        | MenuChoice::OpenThread
+        | MenuChoice::LockThread
+        | MenuChoice::UnlockThread
         | MenuChoice::Invite
         | MenuChoice::PinChannel
         | MenuChoice::UnpinChannel
@@ -873,8 +889,10 @@ pub fn group_of(choice: MenuChoice) -> u8 {
         | MenuChoice::UnfollowCategory => 3,
         MenuChoice::ServerNickname | MenuChoice::Roles | MenuChoice::MoveTo => 4,
         MenuChoice::Apps => 10,
+        MenuChoice::ShowNonVideo => 12,
         MenuChoice::LocalMute
         | MenuChoice::SoundboardMute
+        | MenuChoice::DisableVideo
         | MenuChoice::SelfMute
         | MenuChoice::SelfDeafen => 8,
         MenuChoice::ServerMute
@@ -886,6 +904,7 @@ pub fn group_of(choice: MenuChoice) -> u8 {
         | MenuChoice::Ban => 5,
         MenuChoice::TransferOwnership => 9,
         MenuChoice::ServerSettings
+        | MenuChoice::FolderSettings
         | MenuChoice::EditServerProfile
         | MenuChoice::CreateChannel
         | MenuChoice::CreateCategory
@@ -916,7 +935,7 @@ pub fn icon(choice: MenuChoice) -> Icon {
         C::AddNickname | C::EditNickname => Icon::UserPen,
         C::LeaveGroup | C::LeaveServer | C::LeaveThread => Icon::LogOut,
         C::Apps => Icon::Slash,
-        C::ServerSettings => Icon::Settings,
+        C::ServerSettings | C::FolderSettings => Icon::Settings,
         C::Unfriend => Icon::UserMinus,
         C::Ignore | C::Unignore | C::HideMuted | C::RemoveFromChannelList | C::UnfollowCategory => {
             Icon::EyeOff
@@ -941,6 +960,8 @@ pub fn icon(choice: MenuChoice) -> Icon {
         C::TransferOwnership => Icon::Crown,
         C::LocalMute | C::SelfMute | C::ServerMute => Icon::MicOff,
         C::SoundboardMute => Icon::Soundboard,
+        C::DisableVideo => Icon::VideoOff,
+        C::ShowNonVideo => Icon::Video,
         C::SelfDeafen | C::ServerDeafen => Icon::HeadphoneOff,
         C::MoveTo => Icon::Forward,
         C::Disconnect => Icon::PhoneOff,
@@ -948,7 +969,8 @@ pub fn icon(choice: MenuChoice) -> Icon {
         C::CreateCategory => Icon::FolderPlus,
         C::DuplicateChannel => Icon::CopyPlus,
         C::DeleteChannel => Icon::Trash,
-        C::JoinThread => Icon::Thread,
+        C::JoinThread | C::OpenThread | C::CloseThread => Icon::Thread,
+        C::LockThread | C::UnlockThread => Icon::Lock,
     }
 }
 
@@ -992,6 +1014,8 @@ pub fn label(choice: MenuChoice) -> &'static str {
         MenuChoice::TransferOwnership => "Transfer Ownership",
         MenuChoice::LocalMute | MenuChoice::SelfMute => "Mute",
         MenuChoice::SoundboardMute => "Mute Soundboard",
+        MenuChoice::DisableVideo => "Disable Video",
+        MenuChoice::ShowNonVideo => "Show Non-Video Participants",
         MenuChoice::SelfDeafen => "Deafen",
         MenuChoice::MoveTo => "Move to",
         MenuChoice::ServerMute => "Server mute",
@@ -1024,7 +1048,12 @@ pub fn label(choice: MenuChoice) -> &'static str {
         MenuChoice::LeaveServer => "Leave server",
         MenuChoice::JoinThread => "Join thread",
         MenuChoice::LeaveThread => "Leave thread",
+        MenuChoice::CloseThread => "Close thread",
+        MenuChoice::OpenThread => "Open thread",
+        MenuChoice::LockThread => "Lock thread",
+        MenuChoice::UnlockThread => "Unlock thread",
         MenuChoice::EditServerProfile => "Edit server profile",
         MenuChoice::ServerSettings => "Server settings",
+        MenuChoice::FolderSettings => "Folder settings",
     }
 }

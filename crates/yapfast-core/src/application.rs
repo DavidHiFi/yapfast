@@ -28,6 +28,7 @@ mod compose;
 mod cosmetics;
 mod discord_account;
 mod ephemeral;
+mod expression_cloner;
 mod forum;
 mod gifs;
 mod gift;
@@ -35,6 +36,7 @@ mod header;
 mod interactions;
 mod join;
 mod link_prompts;
+mod login_sessions;
 mod members;
 mod messages;
 mod mfa;
@@ -45,6 +47,7 @@ mod place_search;
 mod places;
 mod polls;
 mod preview;
+mod profile_copy;
 mod profile_editor;
 mod profiles;
 mod reactions;
@@ -65,6 +68,7 @@ pub use channel_settings::{
 };
 pub use commands::{AppCommands, CommandTarget, SlashCommand};
 pub use cosmetics::Cosmetics;
+pub use expression_cloner::Cloned;
 pub use forum::{ForumInfo, ForumPost, ForumPosts, ForumView};
 pub use gifs::{AskedPicture, GifPicker, GifPicture, GifView};
 pub use gift::GiftDialog;
@@ -79,12 +83,13 @@ pub use new_post::{NewPost, POST_TAGS, POST_TITLE_LIMIT};
 pub use oauth::OAuthDialog;
 pub use place_search::Place;
 pub use places::{
-    ChannelAsk, ChannelDialog, INVITE_AGES, INVITE_USES, InviteDialog, LeaveDialog, ListedCategory,
-    SLOWMODES,
+    ChannelAsk, ChannelDialog, FOLDER_COLORS, FolderDialog, INVITE_AGES, INVITE_USES, InviteDialog,
+    LeaveDialog, ListedCategory, SLOWMODES,
 };
 pub use polls::{
     ANSWER_LIMIT, DraftAnswer, POLL_ANSWERS, POLL_HOURS, PollDraft, PollEdit, QUESTION_LIMIT,
 };
+pub use profile_copy::CopiedProfile;
 pub use profile_editor::{
     BIO_LIMIT, NAME_LIMIT, NotAColour, PRONOUNS_LIMIT, PictureEdit, ProfileEditor, ProfileText,
     parse_colour,
@@ -564,6 +569,9 @@ pub struct AppState {
     /// The dialog that makes, changes or deletes a Discord channel or
     /// category, while it's open.
     pub channel_dialog: Option<ChannelDialog>,
+    /// Folder Settings for a rail folder of Discord servers, while it's
+    /// open.
+    pub folder_dialog: Option<FolderDialog>,
     /// Asks before leaving a Discord server or group DM, while it's open.
     pub leave: Option<LeaveDialog>,
     /// Asks whether a channel dragged into a category takes its
@@ -595,6 +603,9 @@ pub struct AppState {
     /// What the Discord account shows it's doing, on this device and its
     /// others, as its own profile shows it.
     pub discord_activities: chat::Activities,
+    /// The ids of the devices the Discord account was last seen logged in
+    /// on; none until the first look.
+    pub login_sessions_seen: Option<Vec<String>>,
     /// How loud the Discord account's soundboard plays, as Discord keeps
     /// it: from 0 to 100, on its slider's curve.
     pub soundboard_volume: f32,
@@ -1083,6 +1094,7 @@ impl AppState {
             || self.scheduled_event.is_some()
             || self.gift.is_some()
             || self.channel_dialog.is_some()
+            || self.folder_dialog.is_some()
             || self.leave.is_some()
             || self.move_sync.is_some()
             || self.profile_editor.is_some()
@@ -1769,6 +1781,7 @@ impl AppState {
                         || (room.direct && room.capabilities.dm_calls && !room.request))
                     && !room.locked
                     && !room.join_locked
+                    && !room.mark.full_for_me(room.people.len())
                     && if room.network == Network::Discord {
                         self.discord_online && !self.busy
                     } else {
@@ -1952,6 +1965,9 @@ pub enum Action {
     /// Pin a message of the selected room to its pinned messages, or
     /// unpin it if it's there.
     PinMessage(String),
+    /// Hide a Discord message's embeds, as Remove Embeds in its menu does:
+    /// one this account wrote, or any where it may manage messages.
+    SuppressEmbeds(String),
     /// Mark a Discord message's channel unread from that message on, as
     /// Mark Unread in its menu, or Alt+Enter on it, does.
     MarkUnread(String),
@@ -2022,6 +2038,24 @@ pub enum Action {
     StepImage(isize),
     CloseImage,
     DismissNotice,
+    /// Say this in the notice banner, until dismissed (a HaloCord plugin
+    /// telling what a file it read or wrote did).
+    ShowNotice(String),
+    /// GIF transfer: add these favourite GIFs after the account's, those it
+    /// has left out, and keep them all on Discord.
+    ImportFavoriteGifs(Vec<chat::FavoriteGif>),
+    /// Expression cloner: add this emoji or sticker, its picture already
+    /// downloaded, to a server this account may add them to.
+    CloneExpression {
+        server: String,
+        cloned: Cloned,
+    },
+    /// Profile copy button: write this person's open profile, and the
+    /// pictures the window downloaded for it, over this account's own.
+    CopyProfile {
+        user: String,
+        copied: CopiedProfile,
+    },
     /// Load the page of history before the selected room's oldest loaded
     /// message, as the timeline does when scrolled near its top, unless one
     /// is on its way or the first message is loaded.
@@ -2324,6 +2358,12 @@ pub enum Action {
         join: bool,
         location: &'static str,
     },
+    /// Close, open, lock or unlock a Discord thread, by its room id, as its
+    /// menu's [`MenuChoice::CloseThread`] and the rest do.
+    EditThread {
+        room: String,
+        choice: MenuChoice,
+    },
     /// Open the invite dialog of a Discord server, by its server id, or of
     /// a channel, by its room id, which makes a link at once; make another
     /// that lasts `max_age` seconds, 0 for good, and works `max_uses`
@@ -2395,6 +2435,15 @@ pub enum Action {
         settings: chat::ChannelSettings,
     },
     CloseChannelDialog,
+    /// Open a rail folder's Folder Settings, by the rail's id for it; save
+    /// the name and colour chosen, a blank name for none and `None` for the
+    /// default colour; or close it.
+    OpenFolderSettings(String),
+    SaveFolderSettings {
+        name: String,
+        color: Option<u32>,
+    },
+    CloseFolderSettings,
     /// Ask before leaving a Discord server, by its server id, or a group
     /// DM, by its room id; tick or untick leaving the group without telling
     /// its other members; leave the one asked about; or stay.
@@ -2657,6 +2706,9 @@ pub enum Action {
     SyncDiscordReads(bool),
     /// Accept the selected Discord message request, or ignore it.
     AnswerRequest(bool),
+    /// Ask Discord which devices the account is logged in on, to tell of a
+    /// new one.
+    CheckLoginSessions,
     /// Show the profile of a member of the selected room, as a card beside
     /// the member list or large.
     ShowProfile {
@@ -3178,7 +3230,13 @@ fn pictures_on_screen<'a>(
                 .into_iter()
                 .flatten()
                 .flat_map(|room| &room.people)
-                .filter_map(|person| person.avatar.as_deref()),
+                .flat_map(move |person| {
+                    person
+                        .avatar
+                        .as_deref()
+                        .into_iter()
+                        .chain(tag_badge(cosmetics, &person.tag))
+                }),
         )
         .chain(
             state
@@ -3200,6 +3258,14 @@ fn pictures_on_screen<'a>(
                         .used
                         .as_ref()
                         .and_then(|used| used.avatar.as_deref());
+                    let reply_tag = message
+                        .reply
+                        .as_ref()
+                        .and_then(|reply| tag_badge(cosmetics, &reply.tag));
+                    let recent = message
+                        .thread
+                        .as_ref()
+                        .and_then(|thread| thread.recent.as_ref());
                     message
                         .avatar
                         .as_deref()
@@ -3208,6 +3274,13 @@ fn pictures_on_screen<'a>(
                         .chain(reply)
                         .chain(used)
                         .chain(tag_badge(cosmetics, &message.tag))
+                        .chain(reply_tag)
+                        .chain(
+                            recent
+                                .map(|recent| recent.author.avatar.as_str())
+                                .filter(|avatar| !avatar.is_empty()),
+                        )
+                        .chain(recent.and_then(|recent| tag_badge(cosmetics, &recent.tag)))
                 })
                 .chain(
                     timeline.iter().flat_map(|message| {
@@ -3793,6 +3866,7 @@ impl Application {
             Action::EndPoll => self.end_poll(),
             Action::ShowVoters { item, answer } => self.show_voters(item, answer),
             Action::PinMessage(item) => self.pin_message(item),
+            Action::SuppressEmbeds(item) => self.suppress_embeds(item),
             Action::MarkUnread(item) => self.mark_unread(item),
             Action::StartForward(item) => self.start_forward(item),
             Action::ChooseForward(target) => self.choose_forward(target),
@@ -3886,6 +3960,13 @@ impl Application {
                 self.state.notice = None;
                 vec![]
             }
+            Action::ShowNotice(words) => {
+                self.state.notice = Some(words);
+                vec![]
+            }
+            Action::ImportFavoriteGifs(incoming) => self.import_favorite_gifs(incoming),
+            Action::CloneExpression { server, cloned } => self.clone_expression(server, cloned),
+            Action::CopyProfile { user, copied } => self.copy_profile(user, copied),
             Action::Jump(item) => self.jump(item, false),
             Action::JumpInRoom { room, item } => self.jump_in_room(room, item),
             Action::JumpToUnread => match self.state.first_unread.clone() {
@@ -4101,6 +4182,7 @@ impl Application {
                 join,
                 location,
             } => self.join_thread(room, join, location),
+            Action::EditThread { room, choice } => self.edit_thread(room, choice),
             Action::OpenInvite(place) => self.open_invite(place),
             Action::MakeInvite { max_age, max_uses } => self.make_invite(max_age, max_uses),
             Action::CloseInvite => {
@@ -4145,6 +4227,12 @@ impl Application {
             Action::SaveChannel { kind, settings } => self.save_channel(kind, settings),
             Action::CloseChannelDialog => {
                 self.state.channel_dialog = None;
+                vec![]
+            }
+            Action::OpenFolderSettings(folder) => self.open_folder_settings(folder),
+            Action::SaveFolderSettings { name, color } => self.save_folder_settings(&name, color),
+            Action::CloseFolderSettings => {
+                self.state.folder_dialog = None;
                 vec![]
             }
             Action::AskLeaveServer(server) => self.ask_leave(server),
@@ -4610,6 +4698,7 @@ impl Application {
                 vec![]
             }
             Action::AnswerRequest(accept) => self.answer_request(accept),
+            Action::CheckLoginSessions => self.check_login_sessions(),
             Action::Voice(voice::Command::Join(id)) => self.dispatch(Action::RequestJoinVoice(id)),
             Action::Voice(command) => self.voice_command(command),
             Action::UnmuteOnJoin => self.voice_command_quietly(voice::Command::Mute(false)),
@@ -5162,11 +5251,13 @@ impl Application {
                     self.state.notice = Some(format!("Couldn't save your Favorites: {error}"));
                 }
             }
+            Event::FolderEdited(result) => self.folder_saved(result),
             Event::ServerFiled(result) => {
                 if let Err(error) = result {
                     self.state.notice = Some(format!("Couldn't save your server folders: {error}"));
                 }
             }
+            Event::LoginSessions(result) => self.login_sessions_found(result),
             Event::StatusSet(result) => {
                 if let Err(error) = result {
                     self.state.notice = Some(format!("Couldn't change your status: {error}"));

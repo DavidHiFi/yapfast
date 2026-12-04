@@ -35,6 +35,16 @@ fn in_call() -> (App, tempfile::TempDir, String) {
     (app, folder, room)
 }
 
+#[test]
+fn stopping_a_share_unpauses_the_next_preview() {
+    let (mut app, _folder, _) = in_call();
+    app.call.preview_paused = true;
+
+    crate::call::call_sync(&mut app);
+
+    assert!(!app.call.preview_paused);
+}
+
 /// Discord's client keeps the user's own mute apart from deafening: a
 /// call joined deafened undeafens to the microphone its other preference
 /// asks for, and deafening in a call leaves the mute as it was.
@@ -960,6 +970,134 @@ fn a_camera_without_a_frame_yet_shows_their_picture_and_name() {
     assert!(shows(&app, "Bob"), "his tile's name");
 }
 
+/// Discord's Disable Video: someone's tile, right-clicked, has a box that
+/// stops their camera here, showing their picture instead, kept for next
+/// time; ticked off, their camera shows again.
+#[test]
+fn someones_camera_is_disabled_from_their_tile_and_back_on() {
+    use crate::controls::Check;
+    let (mut app, folder, room) = in_call();
+    let feed = yapfast_core::picture::Feed::new();
+    let camera = feed.clone();
+    super::change(&mut app, move |state| {
+        let mut bob = state.voice.participants[0].clone();
+        bob.id = "calls3-bob".into();
+        bob.person = "calls3-bob".into();
+        bob.user = "Bob".into();
+        bob.local = false;
+        bob.video = Some(camera);
+        state.voice.participants.push(bob);
+    });
+    crate::call::stage::place_videos(&mut app);
+    assert!(feed.shown_at().is_some(), "his camera shows at first");
+    let disable_row = |app: &mut App| {
+        let _ = crate::call::update(
+            app,
+            Event::Person(room.clone(), "calls3-bob".into(), Point::new(400.0, 300.0)),
+        );
+        let menu = app.win.menu.as_ref().expect("Bob's menu");
+        let at = menu
+            .rows
+            .iter()
+            .position(|row| row.label == "Disable Video")
+            .expect("Disable Video");
+        assert!(!menu.rows[at].disabled);
+        (at, menu.rows[at].check)
+    };
+    let (at, check) = disable_row(&mut app);
+    assert_eq!(check, Check::Box(false));
+    let _ = app.update(crate::app::Message::Menu(crate::menus::Event::Choose(at)));
+    assert!(yapfast_core::volume::video_disabled("calls3-bob"));
+    assert_eq!(feed.shown_at(), None, "not shown, so not asked for");
+    let bob = app
+        .client
+        .state()
+        .voice
+        .participants
+        .last()
+        .unwrap()
+        .clone();
+    assert!(
+        crate::call::stage::camera(&bob).is_none(),
+        "his picture shows"
+    );
+    assert!(shows(&app, "Bob"), "his tile stays, with his name");
+    let stored = || {
+        crate::layout::flush(folder.path());
+        crate::layout::Layout::read(folder.path())
+            .voice
+            .video_disabled_people
+    };
+    assert!(stored().contains("calls3-bob"), "kept");
+    // Ticked off from the same box, it shows again.
+    let (at, check) = disable_row(&mut app);
+    assert_eq!(check, Check::Box(true));
+    let _ = app.update(crate::app::Message::Menu(crate::menus::Event::Choose(at)));
+    assert!(!yapfast_core::volume::video_disabled("calls3-bob"));
+    assert!(feed.shown_at().is_some(), "his camera shows again");
+    assert!(stored().is_empty());
+}
+
+/// Discord's Show Non-Video Participants: heading a call tile's menu while
+/// someone films, ticked off it leaves those without video off the stage,
+/// kept for next time; ticked on, they're back.
+#[test]
+fn non_video_participants_hide_from_the_stage_and_come_back() {
+    use crate::controls::Check;
+    let (mut app, folder, room) = in_call();
+    let menu_row = |app: &mut App, user: &str| {
+        let _ = crate::call::update(
+            app,
+            Event::Person(room.clone(), user.into(), Point::new(400.0, 300.0)),
+        );
+        let menu = app.win.menu.as_ref()?;
+        let row = menu.rows.first()?;
+        (row.label == "Show Non-Video Participants").then_some(row.check)
+    };
+    super::change(&mut app, |state| {
+        let mut cara = state.voice.participants[0].clone();
+        cara.id = "calls3-cara".into();
+        cara.person = "calls3-cara".into();
+        cara.user = "Cara".into();
+        cara.local = false;
+        state.voice.participants.push(cara);
+    });
+    assert_eq!(menu_row(&mut app, "calls3-cara"), None, "nobody films yet");
+    app.win.menu = None;
+    super::change(&mut app, |state| {
+        let mut bob = state.voice.participants[0].clone();
+        bob.id = "calls3-dan".into();
+        bob.person = "calls3-dan".into();
+        bob.user = "Dan".into();
+        bob.local = false;
+        bob.video = Some(yapfast_core::picture::Feed::new());
+        state.voice.participants.push(bob);
+    });
+    assert_eq!(menu_row(&mut app, "calls3-dan"), Some(Check::Box(true)));
+    let sized = |app: &App| {
+        let (_, _, tiles, _) = crate::call::stage::stage(app);
+        tiles
+            .iter()
+            .map(|tile| tile.width > 0.0)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(sized(&app), [true, true, true]);
+    let _ = app.update(crate::app::Message::Menu(crate::menus::Event::Choose(0)));
+    assert!(app.layout.voice.hide_non_video);
+    assert_eq!(sized(&app), [false, false, true], "only Dan's camera");
+    crate::layout::flush(folder.path());
+    assert!(
+        crate::layout::Layout::read(folder.path())
+            .voice
+            .hide_non_video
+    );
+    // Ticked on again from his tile, everyone's back.
+    assert_eq!(menu_row(&mut app, "calls3-dan"), Some(Check::Box(false)));
+    let _ = app.update(crate::app::Message::Menu(crate::menus::Event::Choose(0)));
+    assert!(!app.layout.voice.hide_non_video);
+    assert_eq!(sized(&app), [true, true, true]);
+}
+
 /// Discord's picture in picture: its grip resizes it horizontally only,
 /// between 200 and 960 px, and settles on the nearest 40 px when let go.
 #[test]
@@ -1363,6 +1501,59 @@ fn click_to_unmute_marks_the_muted_and_unmutes_on_a_click() {
     );
     assert!(unmute_mark(app.ctx(), &dana, None).is_none(), "plugin off");
     yapfast_core::volume::mute("unmute-dana", false);
+}
+
+/// A voice channel with a user limit ends its row in Discord's split pill:
+/// how many are in it and how many it holds, two digits each.
+#[test]
+fn a_voice_channels_row_shows_its_user_limit() {
+    let (mut app, _folder) = super::preview();
+    let put = |app: &mut App, people: usize, limit: u16| {
+        super::change(app, |state| {
+            let lounge = state
+                .rooms
+                .iter_mut()
+                .find(|room| room.id == "lounge")
+                .expect("the preview's Lounge");
+            let lounge = std::sync::Arc::make_mut(lounge);
+            lounge.mark.user_limit = limit;
+            lounge.people = (0..people)
+                .map(|at| yapfast_core::chat::VoicePerson {
+                    id: format!("calls3-limit-{at}"),
+                    name: format!("Limit {at}"),
+                    ..Default::default()
+                })
+                .collect();
+        });
+    };
+    put(&mut app, 3, 0);
+    assert!(!super::shows(&app, "03"), "no limit, no pill");
+    put(&mut app, 3, 7);
+    assert!(super::shows(&app, "03") && super::shows(&app, "07"));
+    put(&mut app, 0, 12);
+    assert!(super::shows(&app, "00") && super::shows(&app, "12"));
+}
+
+/// A voice channel's status shows on a line under its name, and goes when
+/// it's cleared.
+#[test]
+fn a_voice_channels_status_shows_under_its_name() {
+    let (mut app, _folder) = super::preview();
+    let set = |app: &mut App, status: Option<&str>| {
+        super::change(app, |state| {
+            let lounge = state
+                .rooms
+                .iter_mut()
+                .find(|room| room.id == "lounge")
+                .expect("the preview's Lounge");
+            std::sync::Arc::make_mut(lounge).mark.status = status.map(std::sync::Arc::from);
+        });
+    };
+    assert!(!super::shows(&app, "Movie night"));
+    set(&mut app, Some("Movie night"));
+    assert!(super::shows(&app, "Movie night"));
+    set(&mut app, None);
+    assert!(!super::shows(&app, "Movie night"));
 }
 
 /// HaloCord's Voice count: off at first; on, a voice channel's row ends in

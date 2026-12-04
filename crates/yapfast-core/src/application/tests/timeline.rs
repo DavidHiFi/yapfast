@@ -306,6 +306,50 @@ fn pinning_a_message_takes_leave_and_unpins_a_pinned_one() {
 }
 
 #[test]
+fn remove_embeds_goes_only_for_a_discord_message_with_embeds_this_account_may_delete() {
+    let mut app = connected();
+    let embedded = |item: &str, can_delete: bool| {
+        let mut message = message(item, false);
+        message.embeds = vec![link_embed()];
+        message.can_delete = can_delete;
+        message
+    };
+    let plain = {
+        let mut message = message("d:4", false);
+        message.can_delete = true;
+        message
+    };
+    app.apply(Event::Timeline {
+        room: "dm".into(),
+        messages: timeline(vec![
+            embedded("d:1", true),
+            embedded("d:2", false),
+            embedded("e:$matrix", true),
+            plain,
+        ]),
+    });
+    assert!(matches!(
+        app.dispatch(Action::SuppressEmbeds("d:1".into())).as_slice(),
+        [Effect::Backend(Command::SuppressEmbeds { room, item })]
+            if room == "dm" && item == "d:1"
+    ));
+    for refused in ["d:2", "e:$matrix", "d:4", "d:9"] {
+        assert!(
+            app.dispatch(Action::SuppressEmbeds(refused.into()))
+                .is_empty(),
+            "{refused}"
+        );
+    }
+}
+
+fn link_embed() -> crate::chat::Embed {
+    crate::chat::Embed {
+        title: "A link".into(),
+        ..Default::default()
+    }
+}
+
+#[test]
 fn only_an_answer_only_this_account_sees_is_dismissed() {
     let mut app = connected();
     let mut ephemeral = message("d:5", false);
@@ -674,6 +718,39 @@ fn notifications_say_whether_they_mention_this_account() {
 }
 
 #[test]
+fn a_super_reaction_stays_out_of_who_reacted() {
+    let mut app = connected();
+    let mut reacted = message("e:$bob", false);
+    let reaction = |key: &str, count, mine, burst| Reaction {
+        key: key.into(),
+        count,
+        mine,
+        burst,
+    };
+    reacted.reactions = vec![
+        reaction("👍", 2, false, false),
+        reaction("👍", 1, true, true),
+        reaction("🔥", 3, false, true),
+    ];
+    app.apply(Event::Timeline {
+        room: "dm".into(),
+        messages: timeline(vec![reacted]),
+    });
+    // Who reacted lists the normal ones, and opens on the most of those.
+    assert!(matches!(
+        app.dispatch(Action::ShowReactions { item: "e:$bob".into(), key: None }).as_slice(),
+        [Effect::Backend(Command::Reactors { key, .. })] if key == "👍"
+    ));
+    let listed: Vec<_> = app
+        .state
+        .window_reactions()
+        .iter()
+        .map(|reaction| (reaction.key.as_str(), reaction.count, reaction.burst))
+        .collect();
+    assert_eq!(listed, [("👍", 2, false)]);
+}
+
+#[test]
 fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
     use crate::chat::Reactor;
     let mut app = connected();
@@ -682,6 +759,7 @@ fn a_reactions_tooltip_and_window_ask_for_who_reacted() {
         key: key.into(),
         count,
         mine: false,
+        burst: false,
     };
     reacted.reactions = vec![reaction("👍", 2), reaction("🎉", 5)];
     app.apply(Event::Timeline {

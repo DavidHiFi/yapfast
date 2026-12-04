@@ -90,7 +90,14 @@ impl AppState {
         };
         let mut reactions: Vec<&Reaction> = self
             .message(&window.item)
-            .map(|message| message.reactions.iter().collect())
+            .map(|message| {
+                // Who gave a super reaction is a list Yapfast doesn't ask for.
+                message
+                    .reactions
+                    .iter()
+                    .filter(|reaction| !reaction.burst)
+                    .collect()
+            })
             .unwrap_or_default();
         reactions.sort_by_key(|reaction| std::cmp::Reverse(reaction.count));
         reactions
@@ -125,7 +132,7 @@ impl AppState {
         self.message(item)?
             .reactions
             .iter()
-            .find(|reaction| reaction.key == key)
+            .find(|reaction| reaction.key == key && !reaction.burst)
     }
 }
 

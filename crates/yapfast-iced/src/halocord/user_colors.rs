@@ -77,6 +77,8 @@ fn colors<T>(
 /// Hook, as the window makes its lists again: reads the colours kept in
 /// `root`, once for each folder, while the plugin is on.
 pub fn load_user_colors(kept: &Kept, root: &Path) {
+    // Disguise's names are read at the same time.
+    super::disguise::load(kept, root);
     if !kept.is(id::USER_COLORS) {
         return;
     }

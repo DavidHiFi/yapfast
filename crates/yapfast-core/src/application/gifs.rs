@@ -410,6 +410,36 @@ impl Application {
         self.star_gif(gif)
     }
 
+    /// GIF transfer: adds the GIFs of a file to the favourites, those
+    /// already there left out, and keeps them all on Discord. Before
+    /// Discord's favourites have come it only asks for them, so nothing a
+    /// client added elsewhere is lost.
+    pub(super) fn import_favorite_gifs(&mut self, incoming: Vec<FavoriteGif>) -> Vec<Effect> {
+        if self.state.preview {
+            return vec![];
+        }
+        if !self.state.gifs.favorites_fresh {
+            self.state.notice =
+                Some("Your Favorites haven't loaded yet. Try again in a moment.".into());
+            return self.load_favorite_gifs();
+        }
+        let favorites = self.state.favorite_gifs.get_or_insert_with(Vec::new);
+        let added = crate::halocord::gif_transfer::merge(favorites, incoming);
+        self.state.notice = Some(match added {
+            0 => "Nothing new to add: every GIF in that file is in your Favorites already.".into(),
+            1 => "Added 1 GIF to your Favorites.".into(),
+            many => format!("Added {many} GIFs to your Favorites."),
+        });
+        if added == 0 {
+            return vec![];
+        }
+        self.state.favorite_gifs_changed += 1;
+        let favorites = self.state.favorite_gifs.clone().unwrap_or_default();
+        vec![Effect::Backend(Command::Discord(
+            DiscordCommand::SetFavoriteGifs(favorites),
+        ))]
+    }
+
     /// Adds a GIF to the favourites or takes it out, keeping them all on
     /// Discord; before Discord's have come, once they do.
     fn star_gif(&mut self, gif: Gif) -> Vec<Effect> {

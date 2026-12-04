@@ -159,6 +159,7 @@ fn no_pending_count_leaves_requests_out_of_the_counts() {
             avatar: None,
             incoming: true,
             spam: false,
+            since: None,
         }];
     });
     let _ = app.sync();

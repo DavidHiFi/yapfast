@@ -224,6 +224,9 @@ pub struct FriendRequest {
     pub incoming: bool,
     /// Discord took it for spam.
     pub spam: bool,
+    /// When it was sent, in Unix milliseconds, when Discord says.
+    #[serde(default)]
+    pub since: Option<u64>,
 }
 
 /// Someone this account blocked, as the blocked list shows them.
@@ -566,6 +569,8 @@ pub enum Live {
         key: String,
         emoji: String,
         me: bool,
+        /// A super reaction, which counts apart from the normal one.
+        burst: bool,
         added: bool,
     },
     /// Someone voted for an answer of a poll, or took their vote back.
@@ -740,6 +745,13 @@ enum Request {
         target: String,
         folder: bool,
         before: Option<bool>,
+        reply: oneshot::Sender<Option<ServerListWrite>>,
+    },
+    /// A folder's new name and colour, from its Folder Settings.
+    EditFolder {
+        folder: String,
+        name: Option<String>,
+        color: Option<u32>,
         reply: oneshot::Sender<Option<ServerListWrite>>,
     },
     RestoreServerList(ServerListWrite),
@@ -1779,6 +1791,11 @@ impl Discord {
         if sent.is_err() {
             self.discard(&uploads).await;
         }
+        let names: Vec<&str> = uploads
+            .iter()
+            .map(|upload| upload.filename.as_str())
+            .collect();
+        crate::halocord::staged::forget(&names);
         let value = sent?;
         self.write_names().learn_message(server(guild), &value);
         message::parse(&value).ok_or_else(|| anyhow!("could not understand Discord's answer"))
@@ -1922,6 +1939,11 @@ impl Discord {
     /// Pins a message, or unpins it. The gateway's MESSAGE_UPDATE says so too.
     pub async fn pin(&self, channel: &str, id: &str, pinned: bool) -> Result<()> {
         self.api.pin(channel, id, pinned).await
+    }
+
+    /// Hides a message's embeds; its MESSAGE_UPDATE comes without them.
+    pub async fn suppress_embeds(&self, channel: &str, id: &str, flags: u64) -> Result<()> {
+        self.api.suppress_embeds(channel, id, flags).await
     }
 
     /// A user's profile, in a server or with [`PRIVATE`] outside any. One
@@ -2387,6 +2409,25 @@ impl Discord {
         dms: bool,
         hours: u8,
     ) -> Result<(Option<u64>, Option<u64>)> {
+        // No hours: invites paused until resumed, by the server's
+        // INVITES_DISABLED feature (HaloCord's Pause invites forever), and
+        // DMs for a day. Any other choice takes the feature off.
+        let forever = hours == 0;
+        let settings = self.guild_settings(guild).await?;
+        if settings.has("INVITES_DISABLED") != (forever && invites) {
+            let mut features = settings.features;
+            features.retain(|feature| feature != "INVITES_DISABLED");
+            if forever && invites {
+                features.push("INVITES_DISABLED".to_owned());
+            }
+            let body = serde_json::json!({ "features": features });
+            self.api.modify_guild(guild, &body).await?;
+        }
+        let (invites, hours) = if forever {
+            (false, 24)
+        } else {
+            (invites, hours)
+        };
         let until = (invites || dms).then(|| {
             let end = std::time::SystemTime::now()
                 + std::time::Duration::from_secs(u64::from(hours) * 3600);
@@ -2656,6 +2697,32 @@ impl Discord {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    /// The devices this account is logged in on, each as its id and a short
+    /// description such as "Discord Client on Windows, Berlin, Germany".
+    pub async fn login_sessions(&self) -> Result<Vec<(String, String)>> {
+        let answer = self.api.login_sessions().await?;
+        let sessions = answer["user_sessions"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        Ok(sessions
+            .iter()
+            .filter_map(|session| {
+                let id = session["id_hash"].as_str()?.to_owned();
+                let info = &session["client_info"];
+                let part = |key: &str| info[key].as_str().filter(|text| !text.is_empty());
+                let mut label = part("platform").unwrap_or("A device").to_owned();
+                if let Some(os) = part("os") {
+                    label = format!("{label} on {os}");
+                }
+                if let Some(place) = part("location") {
+                    label = format!("{label}, {place}");
+                }
+                Some((id, label))
+            })
+            .collect())
+    }
+
     /// Accepts a message request, or ignores it. The DM list changes when
     /// Discord confirms it.
     pub async fn answer_request(&self, channel: &str, accept: bool) -> Result<()> {
@@ -2804,6 +2871,36 @@ impl Discord {
             before,
             reply,
         });
+        self.write_server_list(changed).await
+    }
+
+    /// Names and colours a folder of the server list, everywhere this
+    /// account is signed in, as Discord's Folder Settings does: a blank name
+    /// is none, and `None` is the default colour. The rail shows it at once;
+    /// a refusal puts it back.
+    pub async fn edit_folder(
+        &self,
+        folder: &str,
+        name: Option<&str>,
+        color: Option<u32>,
+    ) -> Result<()> {
+        let _turn = self.folder_writes.lock().await;
+        let (reply, changed) = oneshot::channel();
+        let _ = self.requests.send(Request::EditFolder {
+            folder: folder.to_owned(),
+            name: name.map(str::to_owned),
+            color,
+            reply,
+        });
+        self.write_server_list(changed).await
+    }
+
+    /// Writes the server list the session shows from a change, putting the
+    /// last one back if Discord refuses it.
+    async fn write_server_list(
+        &self,
+        changed: oneshot::Receiver<Option<ServerListWrite>>,
+    ) -> Result<()> {
         let Some(change) = changed.await.context("Discord isn't connected right now")? else {
             return Ok(());
         };
@@ -4024,6 +4121,25 @@ impl Discord {
     /// client.
     pub async fn join_thread(&self, thread: &str, join: bool, location: &str) -> Result<()> {
         self.api.thread_member(thread, join, location).await
+    }
+
+    /// Closes a thread, or opens it again, by `archived`, and locks it or
+    /// unlocks it by `locked`; one left out stays as it is. Its
+    /// THREAD_UPDATE shows the change.
+    pub async fn edit_thread(
+        &self,
+        thread: &str,
+        archived: Option<bool>,
+        locked: Option<bool>,
+    ) -> Result<()> {
+        let mut body = json!({});
+        if let Some(archived) = archived {
+            body["archived"] = json!(archived);
+        }
+        if let Some(locked) = locked {
+            body["locked"] = json!(locked);
+        }
+        self.api.edit_channel(thread, &body).await
     }
 
     /// Leaves a server this account doesn't own. Snapshots drop it once its

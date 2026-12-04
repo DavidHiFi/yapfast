@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::{
     captcha::Captcha,
     client,
+    halocord::staged,
     limits::{self, Limits, Refusals, Stopped},
     mfa, scheduled_event, search,
 };
@@ -78,6 +79,8 @@ impl NewPoll {
 
 /// The message flag of `@silent`: no push or desktop notifications.
 const SUPPRESS_NOTIFICATIONS: u64 = 1 << 12;
+/// A message's flag that hides its links' embeds.
+const SUPPRESS_EMBEDS: u64 = 1 << 2;
 /// The type of a message reference that forwards the message, rather than
 /// replying to it.
 const FORWARD: u64 = 1;
@@ -613,6 +616,10 @@ impl Api {
         if options.silent {
             body["flags"] = SUPPRESS_NOTIFICATIONS.into();
         }
+        if staged::any_voice(uploads.iter().map(|upload| upload.filename.as_str())) {
+            let flags = body["flags"].as_u64().unwrap_or(0) | staged::VOICE_MESSAGE;
+            body["flags"] = flags.into();
+        }
         if !uploads.is_empty() {
             body["attachments"] = attachments(uploads);
         }
@@ -840,6 +847,12 @@ impl Api {
         self.json(self.request(Method::GET, &path)).await
     }
 
+    /// The devices this account is logged in on, as Discord's "Devices"
+    /// settings page lists them: `{user_sessions: [{id_hash, client_info}]}`.
+    pub async fn login_sessions(&self) -> Result<Value> {
+        self.json(self.request(Method::GET, "/auth/sessions")).await
+    }
+
     /// Accepts a message request, which makes it an ordinary DM.
     pub async fn accept_request(&self, channel: &str) -> Result<()> {
         let path = format!("/channels/{channel}/recipients/@me");
@@ -864,7 +877,7 @@ impl Api {
             "id": "0",
             "filename": filename,
             "file_size": data.len(),
-            "is_clip": false,
+            "is_clip": matches!(staged::kind_of(filename), Some(staged::Kind::Clip)),
         }]});
         let answer = self
             .json(with_json(self.request(Method::POST, &path), &body))
@@ -1100,6 +1113,17 @@ impl Api {
         let path = format!("/channels/{channel}/messages/pins/{message}");
         let method = if pinned { Method::PUT } else { Method::DELETE };
         self.empty(self.request(method, &path)).await
+    }
+
+    /// Hides a message's links' embeds, as Discord's Remove Embeds does: its
+    /// `flags` again with SUPPRESS_EMBEDS set, which only its author or one
+    /// who may manage messages can. A MESSAGE_UPDATE brings it back without
+    /// them.
+    pub async fn suppress_embeds(&self, channel: &str, message: &str, flags: u64) -> Result<()> {
+        let path = format!("/channels/{channel}/messages/{message}");
+        let body = json!({"flags": flags | SUPPRESS_EMBEDS});
+        self.empty(with_json(self.request(Method::PATCH, &path), &body))
+            .await
     }
 
     /// A channel's pinned messages, the latest pinned first: up to [`PAGE`].
@@ -2748,11 +2772,20 @@ fn attachments(uploads: &[Upload]) -> Value {
         .iter()
         .enumerate()
         .map(|(index, upload)| {
-            json!({
+            let mut attachment = json!({
                 "id": index.to_string(),
                 "filename": upload.filename,
                 "uploaded_filename": upload.uploaded_filename,
-            })
+            });
+            match staged::kind_of(&upload.filename) {
+                Some(staged::Kind::Clip) => attachment["is_clip"] = true.into(),
+                Some(staged::Kind::Voice { seconds, waveform }) => {
+                    attachment["duration_secs"] = seconds.into();
+                    attachment["waveform"] = waveform.into();
+                }
+                None => {}
+            }
+            attachment
         })
         .collect()
 }

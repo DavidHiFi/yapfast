@@ -22,6 +22,9 @@ use crate::{
 
 use super::{DM_ROW, GAP, HEADING, PERSON, ROW, link_height};
 
+/// The line a voice channel's status adds under its name.
+pub(super) const VOICE_STATUS: f32 = 16.0;
+
 /// A conversation's row.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Room {
@@ -69,6 +72,11 @@ pub struct Room {
     /// Who is in a voice channel, and since when (Unix seconds).
     pub people: Vec<VoicePerson>,
     pub started: Option<u64>,
+    /// How many a voice channel holds, which its row shows beside how many
+    /// are in it; 0 for no limit.
+    pub limit: u16,
+    /// A voice channel's status, on a line under its name.
+    pub voice_status: Option<Arc<str>>,
     /// A voice channel with a chat of its own, which a button opens.
     pub chat: bool,
     /// A Discord DM's close button on its row, by its label: Close DM, or
@@ -84,6 +92,11 @@ impl Room {
             return DM_ROW;
         }
         theme.spacing().channel_row_height.unwrap_or(ROW)
+            + if self.voice_status.is_some() {
+                VOICE_STATUS
+            } else {
+                0.0
+            }
     }
 }
 
@@ -249,39 +262,6 @@ pub fn room_icon(room: &ChatRoom) -> Icon {
     } else {
         plain
     }
-}
-
-/// Who is in a voice channel: Discord's list, and in the call this account
-/// is in (`voice_room`), anyone heard there whom that list missed, so no
-/// one talks unseen.
-fn voice_people(state: &AppState, room: &ChatRoom, voice_room: Option<&str>) -> Vec<VoicePerson> {
-    let mut people = room.people.clone();
-    if room.network != Network::Discord || voice_room != Some(room.id.as_str()) {
-        return people;
-    }
-    for live in &state.voice.participants {
-        let listed = people
-            .iter()
-            .any(|person| person.id == live.person || person.id == live.id);
-        if live.connected && !listed {
-            people.push(VoicePerson {
-                id: live.person.clone(),
-                name: live.user.clone(),
-                avatar: live.avatar.clone(),
-                muted: live.muted,
-                deafened: live.deafened,
-                server_muted: live.server_muted,
-                server_deafened: live.server_deafened,
-                streaming: live.streaming,
-                video: live.video.is_some(),
-                elsewhere: false,
-                speaking_blocked: live.speaking_blocked,
-                style: None,
-                tag: None,
-            });
-        }
-    }
-    people
 }
 
 /// The list's rows, from the core's state: on the DM home Friends and
@@ -615,39 +595,45 @@ fn room_row(
         thread_continues: false,
         has_threads: false,
         people: if room.voice && !room.direct {
-            // The channel this account is connected to lists the call's
-            // participants while the server lists no one there yet, as
+            // The channel this account is connected to also lists the
+            // call's participants the server's voice states miss, as
             // Slint's (the preview's "You").
-            if room.people.is_empty()
-                && state.voice.active()
-                && state.voice.room.as_deref() == Some(room.id.as_str())
-            {
-                state
-                    .voice
-                    .participants
-                    .iter()
-                    .map(|person| yapfast_core::chat::VoicePerson {
-                        id: person.person.clone(),
-                        name: person.user.clone(),
-                        avatar: person.avatar.clone(),
-                        muted: person.muted,
-                        deafened: person.deafened,
-                        server_muted: person.server_muted,
-                        speaking_blocked: person.speaking_blocked,
-                        server_deafened: person.server_deafened,
-                        streaming: person.streaming,
-                        video: person.video.is_some(),
-                        elsewhere: false,
-                        ..Default::default()
-                    })
-                    .collect()
-            } else {
-                room.people.clone()
+            let mut people = room.people.clone();
+            if state.voice.active() && state.voice.room.as_deref() == Some(room.id.as_str()) {
+                for person in &state.voice.participants {
+                    if !people.iter().any(|listed| listed.id == person.person) {
+                        people.push(yapfast_core::chat::VoicePerson {
+                            id: person.person.clone(),
+                            name: person.user.clone(),
+                            avatar: person.avatar.clone(),
+                            muted: person.muted,
+                            deafened: person.deafened,
+                            server_muted: person.server_muted,
+                            speaking_blocked: person.speaking_blocked,
+                            server_deafened: person.server_deafened,
+                            streaming: person.streaming,
+                            video: person.video.is_some(),
+                            elsewhere: false,
+                            ..Default::default()
+                        });
+                    }
+                }
             }
+            people
         } else {
             Vec::new()
         },
         started: room.voice_started.filter(|_| room.voice && !room.direct),
+        limit: if room.voice && !room.direct {
+            room.mark.user_limit
+        } else {
+            0
+        },
+        voice_status: room
+            .mark
+            .status
+            .clone()
+            .filter(|_| room.voice && !room.direct),
         chat: !room.direct && room.voice_chat(),
         close: (room.direct && room.network == Network::Discord).then_some(
             if room.person.is_some() {

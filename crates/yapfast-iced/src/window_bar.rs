@@ -966,27 +966,31 @@ pub fn window_bar(app: &App) -> Option<Element<'_, Message>> {
     } else {
         iced::Color::TRANSPARENT
     };
-    let mut ground = mouse_area(
-        row![
-            container(Space::new())
-                .width(Length::Fixed(crate::conversation::navigation_ctx(
-                    app.ctx()
-                )))
-                .height(HEIGHT)
-                .style(move |_| crate::style::fill(rail)),
-            Space::new().width(Length::Fill).height(HEIGHT),
-        ]
-        .width(Length::Fill)
-        .height(HEIGHT),
-    )
-    .interaction(Interaction::Idle)
-    .on_press(Message::Bar(Event::Press))
-    .on_release(Message::Bar(Event::Release))
-    .on_double_click(Message::Bar(Event::Maximize));
-    if app.bar_drag.armed.is_some() {
-        ground = ground.on_move(|at| Message::Bar(Event::Moved(at)));
-    }
-    let rail = theme.rail;
+    let face = row![
+        container(Space::new())
+            .width(Length::Fixed(crate::conversation::navigation_ctx(
+                app.ctx()
+            )))
+            .height(HEIGHT)
+            .style(move |_| crate::style::fill(rail)),
+        Space::new().width(Length::Fill).height(HEIGHT),
+    ]
+    .width(Length::Fill)
+    .height(HEIGHT);
+    // Under the desktop's own title bar, the desktop moves the window.
+    let ground: Element<'_, Message> = if framed {
+        let mut ground = mouse_area(face)
+            .interaction(Interaction::Idle)
+            .on_press(Message::Bar(Event::Press))
+            .on_release(Message::Bar(Event::Release))
+            .on_double_click(Message::Bar(Event::Maximize));
+        if app.bar_drag.armed.is_some() {
+            ground = ground.on_move(|at| Message::Bar(Event::Moved(at)));
+        }
+        ground.into()
+    } else {
+        face.into()
+    };
     let bar = stack![
         ground,
         container(middle)

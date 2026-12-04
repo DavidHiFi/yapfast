@@ -14,10 +14,11 @@ impl Application {
         else {
             return vec![];
         };
+        // A click adds or takes back a normal reaction, never a super one.
         let there = message
             .reactions
             .iter()
-            .find(|reaction| reaction.key == key);
+            .find(|reaction| reaction.key == key && !reaction.burst);
         let adding = !there.is_some_and(|reaction| reaction.mine);
         // A reaction nobody added yet needs leave to add any; adding to one
         // there, or taking one's own back, doesn't.
@@ -37,7 +38,7 @@ impl Application {
                 if let Some(index) = message
                     .reactions
                     .iter()
-                    .position(|reaction| reaction.key == key)
+                    .position(|reaction| reaction.key == key && !reaction.burst)
                 {
                     let reaction = &mut message.reactions[index];
                     reaction.mine = !reaction.mine;
@@ -54,6 +55,7 @@ impl Application {
                         key,
                         count: 1,
                         mine: true,
+                        burst: false,
                     });
                 }
             });
@@ -164,6 +166,25 @@ impl Application {
                 sync: self.state.sync_discord_reads,
             },
         ))]
+    }
+
+    pub(super) fn suppress_embeds(&mut self, item: String) -> Vec<Effect> {
+        let Some(room) = self.state.room_of(&item).cloned() else {
+            return vec![];
+        };
+        if !self
+            .state
+            .message(&item)
+            .is_some_and(|message| message.can_suppress_embeds())
+        {
+            return vec![];
+        }
+        if self.state.preview {
+            self.update_sample(&room, &item, |message| message.embeds.clear());
+            vec![]
+        } else {
+            vec![Effect::Backend(Command::SuppressEmbeds { room, item })]
+        }
     }
 
     pub(super) fn pin_message(&mut self, item: String) -> Vec<Effect> {

@@ -288,6 +288,7 @@ pub fn message_rows(app: &App, message: &ChatMessage) -> Vec<MenuRow> {
     if app.layout.halocord.is(id::SONG_LINK) && !song_links(&message.body).is_empty() {
         rows.push(own_row("Open on song.link", Icon::Music, id::SONG_LINK));
     }
+    rows.extend(super::expression_cloner::message_rows(app, message));
     set_apart(rows)
 }
 
@@ -434,6 +435,21 @@ fn own_pick(app: &mut App, key: &str, item: &str, place: Option<&str>) -> Option
         (key, Some(user)) if key.starts_with(id::USER_COLORS) => {
             return super::user_colors::pick(app, key, user);
         }
+        (super::port_media::ids::PROFILE_COPY_BUTTON, Some(user)) => {
+            return super::profile_copy::pick(app, user);
+        }
+        (key, None) if key.starts_with(super::port_media::ids::EXPRESSION_CLONER) => {
+            return super::expression_cloner::pick(app, key);
+        }
+        (key, Some(user)) if key.starts_with(id::DISGUISE) => {
+            return super::disguise::pick(app, key, user);
+        }
+        (key, Some(user)) if super::port_users::owns(key) => {
+            return super::port_users::pick(app, key, user);
+        }
+        (key, Some(user)) if super::port_calls2::owns(key) => {
+            return super::port_calls2::pick(app, key, user);
+        }
         (id::COPY_STATUS_URLS, Some(user)) => status_link(app, user),
         (id::COPY_PROFILE_COLORS, Some(user)) => profile_colors(app, user),
         (id::SONG_LINK, None) => {
@@ -488,7 +504,33 @@ pub fn person_rows(app: &App, user: &str) -> Vec<MenuRow> {
         ));
     }
     rows.extend(super::user_colors::rows(app, user));
+    rows.extend(super::profile_copy::row(app, user));
+    rows.extend(super::disguise::rows(app, user));
+    rows.extend(super::port_users::rows(app, user));
+    rows.extend(super::port_calls2::rows(app, user));
     set_apart(rows)
+}
+
+/// What a server menu row's key starts with, so its pick goes to the
+/// plugin's server hook.
+const SERVER_KEY: &str = "server:";
+
+/// Hook 5: HaloCord's plugins' rows for a server's menu, after its own.
+pub fn server_rows(app: &App, server: &str) -> Vec<MenuRow> {
+    let mut rows = keyed(engine::server_menu(server, &app.client.app));
+    for row in &mut rows {
+        row.key = format!("{SERVER_KEY}{}", row.key);
+        row.icon = Some(if row.key.contains(id::MUTE_ALL_SERVERS) {
+            if row.key.ends_with("/unmute-all") {
+                Icon::Bell
+            } else {
+                Icon::BellOff
+            }
+        } else {
+            Icon::Settings
+        });
+    }
+    rows
 }
 
 /// Menu rows from the engine's keys and labels, the first set apart.
@@ -519,6 +561,10 @@ fn icon_of(key: &str) -> Icon {
 pub fn chosen(app: &mut App, key: &str, item: &str, place: Option<&str>) -> Task<Message> {
     if let Some(task) = super::chat::pick_timestamp(app, key) {
         return task;
+    }
+    if let Some(key) = key.strip_prefix(SERVER_KEY) {
+        let picked = engine::server_pick(key, place.unwrap_or_default(), &app.client.app);
+        return done(app, picked);
     }
     if let Some((key, at)) = key.split_once('#') {
         let Some(message) = app.client.state().message(item).cloned() else {
@@ -556,6 +602,7 @@ pub fn attachment_menu(app: &mut App, item: &str, at: usize) -> Task<Message> {
         return Task::none();
     };
     let mut rows = attachment_rows(message, at);
+    rows.extend(super::expression_cloner::sticker_rows(app, message, at));
     let Some(first) = rows.first_mut() else {
         return Task::none();
     };

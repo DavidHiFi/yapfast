@@ -2,8 +2,9 @@
 //! invite link, Join a Server and a clicked invite's, and making, copying
 //! or deleting a channel or category, which asks before leaving a server or
 //! group too, and whether a channel dragged into a category takes its
-//! permissions. What each shows and does is the core's (`state.invite`,
-//! `state.join`, `state.channel_dialog`, `state.leave`, `state.move_sync`);
+//! permissions, and a rail folder's Folder Settings. What each shows and does is the core's (`state.invite`,
+//! `state.join`, `state.channel_dialog`, `state.folder_dialog`,
+//! `state.leave`, `state.move_sync`);
 //! the dialogs keep only what's being chosen or typed in them
 //! ([`Dialogs`]), from when the core opens one to when it closes it. Each
 //! is drawn in `dialog::dialog`'s frame; Escape or a click outside closes
@@ -12,10 +13,10 @@
 use iced::{
     Alignment, Element, Length, Task,
     keyboard::key,
-    widget::{Id, button, container, operation, row, text},
+    widget::{Id, button, column, container, operation, row, text},
 };
 use yapfast_core::{
-    application::{Action, AppState, ChannelAsk, INVITE_AGES, INVITE_USES},
+    application::{Action, AppState, ChannelAsk, FOLDER_COLORS, INVITE_AGES, INVITE_USES},
     chat::{ChannelKind, ChannelSettings},
 };
 
@@ -25,7 +26,7 @@ use crate::{
     ctx::{Ctx, Cx, Focus, Request},
     dialog::buttons,
     form,
-    style::rounded,
+    style::{hex, rounded},
 };
 
 /// The dialogs' widths: the invite's and the channel's, and Join a
@@ -37,6 +38,9 @@ const LINK: f32 = 44.0;
 /// The fields' ids.
 const JOIN_FIELD: &str = "join-invite";
 const CHANNEL_FIELD: &str = "channel-name";
+const FOLDER_FIELD: &str = "folder-name";
+/// The gap between Folder Settings' colour swatches.
+const SWATCH_GAP: f32 = 2.0;
 
 /// The choices for a new invite link, as Discord's dialog words them, in
 /// the order of `INVITE_AGES` and `INVITE_USES`.
@@ -55,6 +59,8 @@ pub struct Dialogs {
     join: Option<String>,
     /// The channel dialog's name and kind, while it's open.
     channel: Option<ChannelDraft>,
+    /// Folder Settings' name and colour, while it's open.
+    folder: Option<FolderDraft>,
     /// Whether the leave dialog showed at the last sync.
     leave_shown: bool,
 }
@@ -68,6 +74,12 @@ struct InviteChoice {
 struct ChannelDraft {
     name: String,
     voice: bool,
+}
+
+struct FolderDraft {
+    name: String,
+    /// None for the default.
+    color: Option<u32>,
 }
 
 #[derive(Clone, Debug)]
@@ -87,6 +99,10 @@ pub enum Event {
     ChannelVoice(bool),
     SaveChannel,
     CloseChannel,
+    FolderName(String),
+    FolderColor(Option<u32>),
+    SaveFolder,
+    CloseFolder,
     Leave,
     ToggleSilent,
     CloseLeave,
@@ -104,6 +120,7 @@ pub fn is_open(state: &AppState) -> bool {
     state.invite.is_some()
         || state.join.is_some()
         || state.channel_dialog.is_some()
+        || state.folder_dialog.is_some()
         || state.leave.is_some()
         || state.move_sync.is_some()
 }
@@ -165,6 +182,17 @@ impl Dialogs {
             }
             Some(_) => {}
             None => local.channel = None,
+        }
+        match &state.folder_dialog {
+            Some(asked) if local.folder.is_none() => {
+                local.folder = Some(FolderDraft {
+                    name: asked.name.clone().unwrap_or_default(),
+                    color: asked.color,
+                });
+                focus = Some(FOLDER_FIELD);
+            }
+            Some(_) => {}
+            None => local.folder = None,
         }
         if state.leave.is_some() && !local.leave_shown {
             focus = Some(NOBODY);
@@ -273,6 +301,28 @@ impl Dialogs {
                 }
             }
             Event::CloseChannel => Action::CloseChannelDialog,
+            Event::FolderName(name) => {
+                if let Some(draft) = &mut local.folder {
+                    draft.name = name;
+                }
+                return Task::none();
+            }
+            Event::FolderColor(color) => {
+                if let Some(draft) = &mut local.folder {
+                    draft.color = color;
+                }
+                return Task::none();
+            }
+            Event::SaveFolder => {
+                let Some(draft) = &local.folder else {
+                    return Task::none();
+                };
+                Action::SaveFolderSettings {
+                    name: draft.name.clone(),
+                    color: draft.color,
+                }
+            }
+            Event::CloseFolder => Action::CloseFolderSettings,
             Event::Leave => Action::Leave,
             Event::ToggleSilent => Action::ToggleSilentLeave,
             Event::CloseLeave => Action::CloseLeave,
@@ -295,6 +345,8 @@ impl Dialogs {
             (Event::CloseLeave, Some(Event::Leave))
         } else if state.channel_dialog.is_some() {
             (Event::CloseChannel, Some(Event::SaveChannel))
+        } else if state.folder_dialog.is_some() {
+            (Event::CloseFolder, Some(Event::SaveFolder))
         } else if state.join.is_some() {
             (Event::CloseJoin, None)
         } else if state.invite.is_some() {
@@ -335,6 +387,9 @@ impl<'a> View<'a> {
         }
         if state.channel_dialog.is_some() {
             return self.channel_dialog_view();
+        }
+        if state.folder_dialog.is_some() {
+            return self.folder_dialog_view();
         }
         if state.join.is_some() {
             return self.join_server_view();
@@ -671,6 +726,65 @@ impl<'a> View<'a> {
             body,
             WIDE,
             message(Event::CloseChannel),
+        ))
+    }
+
+    /// Folder Settings, as Discord's: the folder's name, its servers' names
+    /// standing in for none, the default colour and Discord's two rows of
+    /// them, and Done.
+    fn folder_dialog_view(self) -> Option<Element<'a, Message>> {
+        let asked = self.cx.state.folder_dialog.as_ref()?;
+        let draft = self.s.folder.as_ref()?;
+        let theme = self.cx.look.theme;
+        let swatch = |color: Option<u32>| {
+            yapfast_iced_kit::theme_page::swatch(
+                theme,
+                hex(color.unwrap_or(crate::rail::FOLDER_COLOR)),
+                draft.color == color,
+                message(Event::FolderColor(color)),
+            )
+        };
+        let swatches = |colors: &[u32]| {
+            row(colors.iter().map(|color| swatch(Some(*color)))).spacing(SWATCH_GAP)
+        };
+        let colors = row![
+            swatch(None),
+            column![
+                swatches(&FOLDER_COLORS[..10]),
+                swatches(&FOLDER_COLORS[10..])
+            ]
+            .spacing(SWATCH_GAP),
+        ]
+        .spacing(SWATCH_GAP)
+        .align_y(Alignment::Center);
+        let mut body = vec![
+            self.cx
+                .look
+                .dialog_head("Folder settings", message(Event::CloseFolder)),
+            form::heading(theme, "FOLDER NAME"),
+            form::field(theme, FOLDER_FIELD, &asked.placeholder, &draft.name)
+                .padding([8.0, 10.0])
+                .on_input(|name| message(Event::FolderName(name)))
+                .on_submit(message(Event::SaveFolder))
+                .into(),
+            form::heading(theme, "FOLDER COLOR"),
+            colors.into(),
+        ];
+        if let Some(error) = &asked.error {
+            body.push(form::note_in(error.as_str(), theme.danger));
+        }
+        body.push(buttons([action(
+            theme,
+            "Done",
+            Kind::Primary,
+            (!asked.saving).then(|| message(Event::SaveFolder)),
+        )
+        .into()]));
+        Some(crate::theme_art::framed_dialog(
+            self.cx,
+            body,
+            WIDE,
+            message(Event::CloseFolder),
         ))
     }
 

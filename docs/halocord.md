@@ -18,9 +18,9 @@ whole list to carry across.
     each area, what each tells the core, the hooks it plugs in while it's on, and
     what the window draws for it. `menus.rs` is the window's side of plug-in
     point 5 (`menu_rows`, `pick`). `buttons.rs` also shares the account card
-    (`card_fit`: the room the name keeps, the plugin buttons on the row above it
-    and the tray for the rest in `card_tray`, the name cut by `ellipsized`, from
-    SickoHours' pull request 2).
+    (`card_fit`: the room the name keeps, the plugin buttons in rows above it,
+    wrapping onto a new row when one is full (`plugin_rows`), the name cut by
+    `ellipsized`, from SickoHours' pull request 2).
   - `rail_top.rs`: Server list indicators (friends online and servers, at the top of
     the server list) and `rail_top`, what plugins put above the home tile: it draws
     Read all's button there too, while its "Where it sits" says the server list.
@@ -33,6 +33,68 @@ whole list to carry across.
     event; `messages.rs`: the Fake DMs and Message logger plugins, the chat's
     button for the box, and what the timeline draws for them (the danger tone and
     "Deleted" mark, earlier wordings, the folded line).
+  - `port_users.rs`: the people plugins that need the window (port-users): Follow user
+    (who is followed, kept until Yapfast closes; joins their voice channel when they join
+    one) and Bulk friend remove (rows to pick friends, then Yapfast's own Unfriend question
+    for each in turn), plus the entries of Last active, Notify user changes and Relationship
+    notifier, whose work is in the core.
+  - `port_calls2.rs`: the calls plugins that need the window (port-calls2): Cancel friend
+    request (the menu row that takes a sent request back), Voice download (the Save button
+    on a voice message's player), DM read receipt (the Seen note under your messages of a
+    direct chat, with "typing..."), Notification volume (the gain applied to the message
+    and mention sounds in `call::play`), Fake detector (the Faking mute and Faking deafen
+    marks in the voice lists), Anti-move (`anti_move`, the voice channel it guards and the
+    one join it answers), Who's watching (the tip on a LIVE pill saying who watches that
+    stream), Voice buttons (Chat and Mute by a name in the voice lists, `person_buttons`),
+    Solo audio (a voice menu row and the background volume the others keep, `solo_audio`),
+    Random voice (the card's button that joins a channel that fits, `random_voice`) and
+    Big file upload (the too-large files staged at the window go to Catbox or Litterbox
+    instead, `stage_over_limit`, their links landing in the message box).
+  - `port3.rs`: the third port's entries (port3): Dead members, Message latency (its least
+    delay, old Android and own-message settings), More user tags (a switch per tag) and
+    Pause invites forever, Sort friends, Message fetch timer (its quick-loads switch), Better
+    blocked users and Direct message opener, whose work is in the core.
+- `crates/yapfast-core/src/halocord/last_active.rs`, `watch_user.rs`, `relationship_notifier.rs`
+  and `bulk_friend_remove.rs`: Last active (a menu row that searches `from:<id>`), Notify user
+  changes (notifications when a watched person comes online, goes offline or changes voice
+  channel, from what the app already holds), Relationship notifier (notifications when a
+  friend, a sent request or a server goes away other than by your own hand) and Bulk friend
+  remove's picks and queue.
+- `crates/yapfast-core/src/halocord/mic_guard.rs` (own3): Mic spam guard. In the call's own
+  20 ms frames it holds a person silent after sustained extreme loudness and brings them back
+  over 1.5 s after a quiet spell, and with Balance volumes moves each voice towards one level
+  within limits. `set(Some(Settings))` turns it on, `None` off.
+  `spare` takes the people never touched (friends, while Leave friends alone is on) and
+  `take_happened` what it did, for its notices.
+- `crates/yapfast-core/src/halocord/stereo_guard.rs` (own3): Stereo guard. In the same frames
+  it scores each person's stereo width, side pan and pan swing over 4 s, holds someone whose
+  score stays past the level (after a second's grace from when they're first heard) and brings
+  them back over 1.5 s once their sound has stayed 6 dB under the level for the wait. `set`,
+  `spare` and `take_happened` as Mic spam guard's.
+- `crates/yapfast-core/src/halocord/guard_notices.rs` (own3): the two guards' notices ("Muted
+  X for extreme loudness.", "Muted X for stereo audio (-22 dB).", "X is back at their own
+  volume."), raised in the call's room by each plugin's `Hooks::after`; names come from the
+  call, then friends, then the id.
+- `crates/yapfast-core/src/halocord/voice_state_fix.rs` (own3): Voice state fix. Its
+  `Hooks::after` compares the mute and deafen the call's server lists for this account with
+  what it should show (`halocord::voice_state`, so fake mute counts), and when they stay apart
+  2.5 s sends the voice state again by waking the voice loop's `fake_changed` wait (no change to
+  the fake voice code), at most every 15 s, with an optional notice.
+- `crates/yapfast-core/src/halocord/auto_cam_off.rs` (own3): Auto camera off's rules, its watch
+  of who is in the call (people there when the call or the camera began don't count) and its
+  notice; ranks come from `halocord::staff::rank` over `Application::member_standing`.
+- `crates/yapfast-iced/src/halocord/own3_voice.rs` (own3): the entries and settings of Mic spam
+  guard, Stereo guard, Voice state fix and Auto camera off; `spare_friends`, which `sync.rs`'
+  `sync` calls after `rejoin_call` to hand both guards the friends list; and `auto_cam_off`,
+  called next, which turns the camera off with `voice::Command::Video(false)`.
+  `tests/halocord_own3.rs` is their window test (and Rejoin calls').
+- `crates/yapfast-core/src/halocord/last_call.rs` (own3): Rejoin calls. Keeps the call this
+  account is in in `halocord-last-call.json` in the data folder, and decides, under the
+  plugin's rules (wait, age, only DMs, skip an empty call), whether a start goes back in.
+- `crates/yapfast-iced/src/halocord/own3_calls.rs` (own3): the entry and settings of Rejoin
+  calls, and `rejoin_call`, which `sync.rs`' `sync` calls after `halocord::follow_user`: it
+  feeds the core the call off the client's state and joins as `follow_user` does
+  (`RequestJoinVoice` then `ConfirmVoiceSwitch`).
 - `crates/yapfast-core/src/halocord/fake_dms.rs`: Fake DMs: messages kept in
   `halocord-fake-dms.json` in the data folder, merged into a chat as it is
   published, with the "Local" mark, the menu rows and `parse_when`. Never sent.
@@ -67,6 +129,9 @@ whole list to carry across.
   focus), what Windows says about its effects (transparency effects, battery
   saver), and the accent policy's acrylic blur that keeps blurring behind another
   window.
+- `playback.rs` and `uploads.rs` in the window crate: where Voice
+  download's Save button sits on a voice message's player (`voice_save`), and where Big file
+  upload takes the too-large files as they are picked, pasted or dropped (`stage_over_limit`).
 - `crates/yapfast-iced/src/settings/pages/mochacord.rs`: MochaCord's options, drawn in the dialog the Themes page opens.
 - `crates/yapfast-iced/src/halocord/theme_files.rs`: Appearance's Save to file and
   Load from file (a theme as the JSON `layout.json` keeps it in).
@@ -86,6 +151,31 @@ whole list to carry across.
 - `crates/yapfast-core/src/halocord/staff.rs`: the staff tag plugin's hook (owner,
   admin and mod by names in chat), its crown and role-colour switches, and `tag_of`, the
   tag by a name outside chat (member list, voice channels, profiles).
+- `crates/yapfast-core/src/halocord/dead_members.rs`, `message_latency.rs` and
+  `more_user_tags.rs` (port3): Dead members (a greyed Left tag for an author who left the
+  server, from `left_server`), Message latency (a tag for a message that reached Discord late:
+  `note` keeps each live message's gap between its nonce and its id, the old Android fix and
+  the amber, red and grey tones as Vencord has them) and More user tags (Owner, Admin, Staff,
+  Mod, VC Mod and Chat Mod by permissions from `member_standing`, the first shown that fits).
+- `crates/yapfast-core/src/halocord/pause_invites_forever.rs` (port3): Pause invites forever's
+  switch and its pause with no end (`FOREVER`, 0 hours). `people_input.rs` takes it as Security
+  Actions' hours only while the plugin is on; `server_settings/invites.rs` opens the dialog on it
+  when the server has `INVITES_DISABLED` and sets or clears that feature once a save goes through;
+  the window's `server_settings/people.rs` lists "Until I resume" after the hours; and
+  `yapfast-discord`'s `service.rs` `pause_server` turns the feature on for it, off for any other
+  choice, pausing DMs for a day. The test is in `application/tests/people.rs`.
+- `crates/yapfast-core/src/halocord/better_blocked_users.rs` (port3): Better blocked users'
+  switch and its search (`finds`). The window's `settings/pages/discord.rs` puts the box over the
+  blocked accounts and lists what it finds.
+- `crates/yapfast-core/src/halocord/direct_message_opener.rs` (port3): Direct message opener's
+  switch and `offer`, which `discord_text/account.rs` calls on the new DM box's Discord search so
+  a typed user id comes up as someone to message.
+- `crates/yapfast-core/src/halocord/message_fetch_timer.rs` (port3): Message fetch timer. Hook 2
+  starts a channel's clock as `Command::Open` goes out, hook 1 stops it at the `Latest` page of
+  `Event::HistoryLoaded`, and the window's `header.rs` writes `shown` in the top bar.
+- `crates/yapfast-core/src/halocord/sort_friends.rs` (port3): Sort friends' switch and the day a
+  friend request was sent (`sent_on`). `yapfast-discord`'s `service/tracker.rs` hands each
+  request its `since`, and the window's `friends/requests.rs` adds the day to the request's row.
 - `crates/yapfast-core/src/halocord/copy_user_mention.rs`: Copy mention in a
   Discord user's menu.
 - `crates/yapfast-core/src/halocord/copy_media_link.rs`: Copy file link in a file's
@@ -100,6 +190,7 @@ whole list to carry across.
 - `crates/yapfast-discord/src/halocord.rs`: Show song name's switch and `song_name`, and
   Platform indicators' record of which of
   Discord's apps each person is on, from a presence's `client_status`.
+  Also Platform emulator's `set_platform` and `platform`, the `os` and `browser` it signs in as.
 - `crates/yapfast-discord/src/halocord/presence.rs`: Custom RPC's activity (type
   numbers, timer, pictures, buttons, the console platform), Animated status's lines, the outside
   pictures' keys, and `Watch`, which a session keeps to put both in the
@@ -120,8 +211,80 @@ whole list to carry across.
   `new_for_days`, for the tag in the member list and on profiles.
 - `crates/yapfast-core/src/halocord/send_timestamps.rs`: Send timestamps (a written
   `<t:13:30>` goes up as a Discord timestamp) and its tests.
+- `crates/yapfast-core/src/halocord/no_bullets.rs`: No bullet points (a message's lines that
+  start `- `, `* ` or `+ ` go up with the mark escaped, outside code blocks) and its tests.
+- `crates/yapfast-iced/src/halocord/disguise.rs`: Disguise (a name you gave someone, kept in
+  `halocord-disguises.json`, drawn in place of theirs) and its menu rows.
+- `crates/yapfast-iced/src/halocord/port_misc.rs`: No bullet points' and Platform emulator's
+  plugins (their work is in the core's `no_bullets.rs` and the discord crate's `halocord.rs`),
+  and Fake connections' list and `fake_connections`.
 - `crates/yapfast-core/src/halocord/notification_title.rs`: Notification title (a reply's
   notification names whom it replies to).
+- `crates/yapfast-iced/src/halocord/port_media.rs`: the media group's plugins from the old
+  HaloCord: Sharper pictures (Fix images quality), TIDAL links (Tidal embeds, a button under
+  a message with a TIDAL link that opens the TIDAL app or tidal.com; a playable embed can't be
+  drawn natively) and Notification filter (Toast notifications; the pop-up's place, time and
+  opacity are the system's, so only what may notify is kept).
+- `crates/yapfast-iced/src/halocord/gif_transfer.rs`: GIF transfer's Export and Import
+  buttons (shown by `picker/gifs.rs` in the Favorites view), the file's format and its
+  dialogs. `crates/yapfast-core/src/halocord/gif_transfer.rs` merges a file's GIFs into the
+  favourites (`Action::ImportFavoriteGifs`, which keeps them on Discord; `Action::ShowNotice`
+  says what a file did in the notice banner).
+- `crates/yapfast-iced/src/halocord/expression_cloner.rs`: Expression cloner's "Clone to..."
+  rows (one per custom emoji of a message, and one on a sticker's menu, each with the servers
+  this account may add to as its submenu), their keys and the download from Discord's picture
+  hosts. `menus.rs` adds the rows and starts the download. `Media::Cloned` hands the picture to
+  `Action::CloneExpression`, which `crates/yapfast-core/src/application/expression_cloner.rs`
+  checks (the right to add there) and sends to Discord as the server's Emoji and Stickers
+  pages do.
+- `crates/yapfast-iced/src/halocord/profile_copy.rs`: Profile copy button's "Copy profile to
+  mine" row, which `menus.rs` adds to a person's menu while their card is open, and the
+  download of their avatar and banner from Discord's picture hosts. `Media::ProfileCopied`
+  hands them to `Action::CopyProfile`, which `crates/yapfast-core/src/application/profile_copy.rs`
+  turns into one `DiscordCommand::SaveProfile` of the main profile.
+- `crates/yapfast-iced/src/halocord/lyrics_status.rs`: Lyrics status. A one-second tick
+  (`app/subscription.rs` adds it while the plugin is on) reads the "Listening to" activity
+  of `state.discord_activities`, asks lrclib.net for the synced lyrics of a new song
+  (`Media::LyricsFetched`) and sets the line now sung as the presence-only status line of
+  `crates/yapfast-discord/src/halocord/presence.rs` (`set_animated`), never Discord's saved
+  custom status.
+- `crates/yapfast-iced/src/halocord/better_sessions.rs`: Better sessions. A half-minute beat
+  (`app/subscription.rs` adds it while the plugin is on) sends `Action::CheckLoginSessions` at
+  the chosen pace; `crates/yapfast-core/src/application/login_sessions.rs` asks Discord for
+  `GET /auth/sessions` (`DiscordCommand::LoginSessions`), remembers the first answer and puts
+  a notice up for each later device. Discord can't name a session, so none is offered.
+- `crates/yapfast-iced/src/halocord/media_buttons.rs`: the GIF maker, Clip upload and Voice
+  messages buttons before the message box's own. `composer.rs` hands the box's buttons to
+  `halocord::media_row` after `timestamp_button`; each plugin's `button` shows only while it
+  is on, in a Discord room where `can_attach()` is true (Voice messages keeps its stop button
+  while recording).
+- `crates/yapfast-iced/src/halocord/gif_maker.rs`: GIF maker. The button opens a picture
+  picker (`rfd`); the pictures are joined off the window's thread by `image`'s GIF encoder
+  into a looping GIF in a folder of its own under the temporary one, then `Action::Stage`
+  adds it to the message. The first picture sets the size.
+- `crates/yapfast-iced/src/halocord/clip_upload.rs`: Clip upload. The button opens a video
+  picker and stages the file (the room's size limit is checked by `Action::Stage` as for any
+  file). With "Send as a Discord clip" on it first calls `staged::mark(name, Kind::Clip)`.
+- `crates/yapfast-iced/src/halocord/voice_messages.rs` and
+  `crates/yapfast-core/src/voice_recording.rs`: Voice messages. The button starts a
+  `Recorder` (default microphone, 20 ms Opus packets on a thread of its own, at most five
+  minutes) and stops it; a half-second tick (`app/subscription.rs`, only while recording)
+  picks up one that ended by itself. The file is Ogg Opus; it is staged after
+  `staged::mark("voice-message.ogg", Kind::Voice { seconds, waveform })`.
+- `crates/yapfast-discord/src/halocord/staged.rs`: what a staged file is to be sent as, by
+  its name (a clip, or a voice message with its length and waveform). `api.rs` reads it in
+  `upload` (`is_clip`), `attachments` (`is_clip`, `duration_secs`, `waveform`) and `send`
+  (the voice message flag, 1 << 13); `service.rs` forgets the names once the message went.
+- `crates/yapfast-discord/src/halocord/ogg_opus.rs`: the Ogg Opus writer (`OpusHead` and
+  `OpusTags` pages, lacing, CRC) and Discord's waveform (up to 256 peak bytes, base64).
+- `crates/yapfast-discord/src/halocord/audio_player.rs`: Better audio player's switch and its
+  recording: `VoiceMessage::of` in `message.rs` asks `halocord::audio_player::of` for a message
+  that isn't a voice message but starts with an `audio/*` file, so the voice message player
+  (waveform, move, speed) shows in place of its file card. `port_media.rs` sets the switch.
+- `crates/yapfast-discord/src/halocord/image_quality.rs`: Sharper pictures' setting and the
+  size `scaled_url` asks Discord's media server for.
+- `crates/yapfast-core/src/halocord/toast_notifications.rs`: Notification filter's hook, which
+  drops a `Live::Notify` the page refuses (direct messages, servers, a list of people).
 - `crates/yapfast-core/src/halocord/favorite_anything.rs`: Favorite anything (still
   pictures and attached videos as favourites). Turning it on or off only affects messages
   shown afterwards.
@@ -135,6 +298,16 @@ whole list to carry across.
   to one conversation stays where it is).
 - `crates/yapfast-core/src/halocord/universal_mention.rs`: Universal mention (the people of
   this account's DMs among `@`'s suggestions on Discord).
+- `crates/yapfast-core/src/halocord/better_formatting.rs`: Better formatting (`^^small^^`,
+  `%%caps%%`, `##wide##`, `&&flip&&`, `==mixed==`, `++leet++`, `$$thick$$`, `--First--`,
+  `>>UPPER>>`, `<<lower<<` go up as other styles of letters; code is left alone) and its tests.
+- `crates/yapfast-core/src/halocord/download_all.rs`: Download all attachments (a "Save
+  all files" row in a message's menu, saving into Downloads with numbered names) and its tests.
+- `crates/yapfast-core/src/halocord/reaction_logger.rs`: Reaction logger (the live hook counts
+  reactions on your messages, and `after` tells of them once the wait is over) and its tests.
+- `crates/yapfast-iced/src/halocord/port_messages.rs`: the plugins of the "messages"
+  port (Better formatting, Download all attachments and Reaction logger): their `Plugin`
+  entries and settings.
 - `crates/yapfast-core/src/discord_audio/flat.rs`: the stereo loader's flat
   microphone, and the switch between it and Yapfast's own capture mid-call.
 
@@ -254,7 +427,10 @@ Window (`yapfast-iced`):
   `takes_apps` excludes `halocord::is_fake_row`.
 - `client.rs`: plug-in point 2, one match arm in `execute`.
 - `message/mod.rs`: after the cards, `halocord::song_buttons` (Song link's buttons under a
-  song).
+  song, and TIDAL links' buttons under a TIDAL link; `halocord/mod.rs` exports
+  `port_media::message_buttons` under that name).
+- `yapfast-discord/src/message.rs`: `scaled_url` asks `halocord::image_quality::scale` for a
+  sharper size first (Sharper pictures).
 - `message/mod.rs`: plug-in point 4, a loop in `author_line`.
 - `menus.rs`: plug-in point 5, `MenuAct::Plugin` and its three lines; `open_menu`
   adds `halocord::message_rows` (the engine's rows, then Find reply's, then Song link's
@@ -271,6 +447,20 @@ Window (`yapfast-iced`):
 - `person_menu.rs`: plug-in point 5, `open_person_menu` adds `halocord::person_rows`
   (two lines, `rows` is `mut`), which adds Copy status link's and Copy profile
   colors' rows after the engine's.
+- `place_menus.rs`: plug-in point 5 for a server's menu: `place_menu` adds
+  `halocord::server_rows` after the server's own rows (not in the channel header's menu);
+  `halocord/menus.rs` prefixes each key `server:` and `halocord::chosen` sends such a pick to
+  the core's `server_pick` (Mute all servers, New server settings' Apply row). Core
+  `halocord.rs` has the two hooks `server_menu` and `server_pick` (default no rows).
+- `app/settle.rs`: `settle` also calls `halocord::new_servers` (New server settings: a server
+  that shows up in the list after the first one gets the chosen mute, level, @everyone, role
+  and show-all settings, once; the known list is core state, not kept on disk, so a server
+  joined while Yapfast is closed isn't seen).
+- `status.rs`: the account popover's profile row, `halocord::profile_server` (Account panel
+  server profile: while a server is open the row reads Edit server profile and opens
+  `Action::EditServerProfile` for it).
+- `crates/yapfast-core/src/halocord/mute_all_servers.rs`, `new_guild_settings.rs`: the
+  engine side of Mute all servers and New server settings.
 - `message/attachments.rs`: plug-in point 5, `file_card` and `stickers` wrap what they draw in a
   right click (`RightPress`, `Event::Attachment`; a few lines each).
 - `picker/stickers.rs`: a sticker tile's `mouse_area` goes through `halocord::sticker_tile`,
@@ -282,17 +472,15 @@ Window (`yapfast-iced`):
   (smaller, inside the channel list), hidden dropdown arrows and the extra buttons,
   and says "Faking mute" or "Faking deafen" under the name in a call. The Game
   activity button's `Event::ShowGame` and its arm send `Action::ShowGame`. The
-  plugin buttons (`plugin_buttons`, each drawn by `plugin_button`) sit in a row of
+  plugin buttons (`plugin_buttons`, each drawn by `plugin_button`) sit in rows of
   their own above the name (the kit's `dock_button`), and `full_height` is the card's
-  height with that row. `halocord::card_fit` says how many stay on that row (the rest
-  go behind its last button, "More buttons") and the room the name keeps, cut by
-  `halocord::ellipsized`; `Event::More(bool)` opens and shuts their tray, and
+  height with those rows. `halocord::card_fit` says how many go on each row and how
+  many rows they take, and the room the name keeps, cut by `halocord::ellipsized`;
   `COMPACT_AVATAR`, `COMPACT_BUTTON`, `plugin_buttons` and `plugin_button` are
-  `pub(crate)` for it.
-- `app/mod.rs` and `ctx.rs`: the `account_more` flag (the tray is open); `app/settle.rs`
-  `settle`: one `if` shuts it once nothing is left in the tray, and `CloseMenus` shuts it.
-- `app/view.rs`: `halocord::card_tray`, the tray's layer over the card, with a click
-  outside sending `Event::More(false)`.
+  `pub(crate)` for it. On MochaCord the card's buttons wear the friends count's face
+  (`tinted_button`, the kit's `IconButton::pill`), and `card_dock` rounds the card.
+- `app/view.rs`: on MochaCord with the User area compact, the card sits under the
+  sidebar alone (`account::card_dock`), never over the server list.
 - `profile/body.rs`: `member_since` draws both dates through `halocord::exact_day`
   (Better joined date's whole date and days ago on pointing), and `profile_top` asks
   `halocord::full_picture` what a click on the banner, or on the full profile's
@@ -319,10 +507,18 @@ Window (`yapfast-iced`):
 - `status.rs`: the popover's bottom uses `account::full_height`.
   Before User Settings, `halocord::popover_rows`' rows (Better user tools), each sending its
   `Press` as the top bar's buttons do.
-- `sync.rs`: `sync` starts with `halocord::stop_mic_test_in_call` (Better user tools) and
+- `sync.rs`: `sync` starts with `halocord::stop_mic_test_in_call` and `halocord::recall_radar`
+  (Better user tools: Off the radar keeps what it put aside, the status and whether the game
+  showed, in the data folder's `halocord-off-the-radar.json`, so a restart while off the radar
+  still puts it back; the file goes once it's back) and
   `halocord::follow_majority` (Follow majority: who has been in your voice channel with
   you, kept in `Kept::voice_company`, not kept on disk; once another voice channel of the
-  server holds more than half of them, two at least, it joins that one).
+  server holds more than half of them, two at least, it joins that one). It goes on with
+  `halocord::follow_user` (port-users: Follow user joins the voice channel a followed person
+  is in; Bulk friend remove opens Yapfast's Unfriend question for the next picked friend
+  once the last is answered).
+- `menus.rs`: `person_rows` ends with `halocord::port_users::rows` (Follow user's and Bulk friend
+  remove's rows), and `own_pick` hands their picks to `port_users::pick`.
 - `browser.rs`: opens the pages HaloCord's plugins ask for (a sticker at full size, a
   song's page, a profile's decorations).
 - `rail.rs`: `rail_view` puts `halocord::rail_top`'s items above the home tile (Read all's
@@ -404,7 +600,9 @@ Window (`yapfast-iced`):
   first, then them.
 - Core `application/compose.rs`: `outgoing_body` runs the text through
   `halocord::send_timestamps::wire` first (Send timestamps), then
-  `halocord::embedded_urls::wire` (Embedded URLs).
+  `halocord::embedded_urls::wire` (Embedded URLs), then
+  `halocord::better_formatting::wire` (Better formatting), then
+  `halocord::no_bullets::wire` (No bullet points).
 - Core `discord_text/render.rs`: `notification` runs the author's name through
   `halocord::notification_title::author` (Notification title).
 - Core `discord_text/gifs.rs`: `favorite_gif` asks `halocord::favorite_anything::offered`
@@ -441,6 +639,8 @@ Window (`yapfast-iced`):
   its own.
 - `picker/gifs.rs`: `gif_pick` asks `halocord::inserts_gif` whether a GIF goes into the
   message box (GIF paste swaps Shift's meaning), in place of reading Shift itself.
+  `gifs_view` asks `halocord::gif_buttons` for GIF transfer's Export and Import buttons
+  by the field in the Favorites view.
 - `composer.rs`: `composer_box` pushes one slot (the counter, or a `Space`) between the field and the emoji button.
   It also hands its buttons to `halocord::chat_buttons` (Hide chat buttons' arrow, before
   them, or alone while they're hidden), and the result to `halocord::timestamp_button`
@@ -450,6 +650,9 @@ Window (`yapfast-iced`):
   (through `plus_uploads`, which also picks the +'s tip, "Attach files (right click for more)"), and the menu moved to `plus_menu`;
   `composer_box` wraps the + in `halocord::upload_button`, whose right click sends the new
   `Event::PlusMenu`, with its arm.
+- `uploads.rs`: picked and dropped files go to `halocord::stage_over_limit` first (Big file upload).
+- `playback.rs`: a voice message's player takes `halocord::voice_save` (Voice download's save button).
+- Core `discord_voice/fakes.rs`: the fake camera's and fake stream's switches and what they send.
 - `sidebar/channels.rs`: the Direct Messages heading pushes the close all button when its plugin is on.
 - `message/mod.rs`: after the plugins' tags by an author's name, `halocord::message_timeout`'s
   clock (Show hidden things).
@@ -521,6 +724,11 @@ Kit (`yapfast-iced-kit`) and vendor:
 Core (`yapfast-core`):
 
 - `lib.rs`: `pub mod halocord;`.
+- `voice_recording.rs`: Voice messages' recorder (`Recorder`), HaloCord's own file;
+  `lib.rs` declares it.
+- `application/gifs.rs`: GIF transfer's import adds the file's GIFs to Favorites with
+  `halocord::gif_transfer::merge`.
+- `application/tests.rs`: the `mod halocord_*;` lines for the HaloCord core tests.
 - `stream_worker.rs`: `current_pick`, and `screen_places` (each screen's id as the
   share list gives it, with its place on the desktop and whether it's the main one, from
   `EnumDisplayDevicesW`), for the Stream Deck's screen keys. `Cargo.toml`: the
@@ -532,9 +740,11 @@ Core (`yapfast-core`):
 - `chat.rs`: `DiscordCommand::Republish`, the command that arm sends.
 - `discord_text/open_channel.rs`: `message_logger` calls where a message is deleted or
   edited (skipped for a message only you see and for a listed channel or server),
-  `fake_dms::merge` in `publish`, and `message_logger::mark` in `render`.
+  `fake_dms::merge` in `publish`, and `message_logger::mark` and `message_latency::note`
+  (the message's nonce) in `render`.
 - `application/members.rs`: `member_standing(place, user)`, whether a member owns the
-  server and what it lets them do (the staff tag reads it).
+  server and what it lets them do (the staff tag reads it), and `left_server(place, user)`,
+  whether Discord said a member left (Dead members reads it).
 - `volume.rs`: `most()` in place of `MAX` in `set` (`MAX`, or what the Volume booster's cap
   allows), and `from_slider` / `to_slider` carry on in a line past 200.
 - `discord_voice.rs`: both `set_self` calls send `halocord::voice_state(muted, deafened)`.
@@ -545,6 +755,9 @@ Core (`yapfast-core`):
     `halocord::add_mono` and the loop moves on (four lines). Stream and Matrix
     sound are left as they are.
   - `mod flat;`.
+  - In `Hearing::tick`, `halocord::mic_guard::tick` and `halocord::stereo_guard::tick` look at
+    everyone's frame and each person's volume is multiplied by both guards' `multiplier` (Mic
+    spam guard and Stereo guard, own3; a few lines).
   - `Gate` takes its block size as a const generic (`Gate<const N: usize = BLOCK>`),
     so the flat microphone gates stereo blocks with the same gate.
   - `MicrophoneThread::start` calls `flat::run(request, denoiser)` in place of
@@ -565,7 +778,10 @@ Discord (`yapfast-discord`):
 - `lib.rs`: `pub mod halocord;`.
 - `member_list.rs`: `presence` and the member list's rows call `halocord::note` with the
   presence (one line each).
-- `service/tracker.rs`: `presence` calls `halocord::note` (one line).
+- `service/tracker.rs`: `presence` calls `halocord::note` (one line). A members chunk's
+  `not_found` ids go to `Names::not_found` (Dead members).
+- `message.rs`: `Names` keeps `left`, those Discord said left a server (`forget_member`,
+  `not_found`; `learn_member` takes them off), read by `left`.
 - `service/session.rs`: a `halo: halocord::presence::Watch` field on `Session`
   (made beside `away_changes`), a select arm that waits on `halo.due()` and sends
   the presence again, `halo.apply(&mut presence)` after `own_activity::merge` in
@@ -575,6 +791,13 @@ Discord (`yapfast-discord`):
   voice state.
 - `api.rs`: `external_assets`, the call that gives an outside picture's `mp:`
   key (Custom RPC).
+- `members.rs` (`yapfast-iced`): `member_row` draws a member's name through
+  `halocord::disguised` (Disguise); `message/mod.rs` does the same for a message's author and
+  `sidebar/dms.rs` for a DM's name (`halocord::dm_disguised`).
+- `profile/body.rs` (`yapfast-iced`): `connections` adds `halocord::fake_connections` after
+  a profile's own, when it is yours (Fake connections).
+- `yapfast-discord/src/client.rs`: `properties` takes its `os` and `browser` from
+  `halocord::platform` (Platform emulator), Yapfast's own while none is chosen.
 - `ready.rs`: `server` notes whether invites are paused with `halocord::note_invites`
   (Show hidden things; one line).
 - `activity.rs`: `subline` names the song with `halocord::song_name` in place of the app's
@@ -598,8 +821,8 @@ Each is a small change on `david/halocord`, with a window test in
 - yapfast#285, Alt+Shift+Down or Up goes to the next channel with unread messages:
   `AppState::next_unread` in the core, `switcher::Event::NextUnread`, and the key in
   `app/subscription.rs`. Muted channels count only when they ping.
-- yapfast#258, pings first in the quick switcher: `switcher_places` puts the places
-  that ping this account first, the most pings first, before any search is typed.
+- yapfast#258, pings in the quick switcher: upstream's Mentions section
+  (`switcher_mentions`) now lists them, so HaloCord's own reorder was dropped.
 - yapfast#117 and #65, a Go Live key: `keybinds::Action::ToggleGoLive` opens Go Live in
   a call and stops a live stream (`keybinds.rs` `toggled`). Mute and deafen keys
   were there already.
@@ -616,7 +839,8 @@ Yapfast's own fix for it lands (its test still passes without ours).
   (`scroll_to_row`); `sync.rs` goes to the end as messages change while
   `at_end` and `from_end > 0.5`.
 - yapfast#286, a message in the DM being read makes the server bar jump:
-  `sync.rs` `make_lists` leaves the selected DM off the rail while `reads()`.
+  upstream's `rail.rs` `read_now` leaves it off the rail now; HaloCord's own
+  hook in `sync.rs` was dropped.
 - yapfast#263, text under the hover bar can't be selected:
   `message/hover_bar.rs` `hover_bar` gives no bar while a drag selects
   (unless its menu or picker is open).
@@ -651,6 +875,9 @@ Yapfast's own fix for it lands (its test still passes without ours).
   column, and the folders it closes.
 - Window `tests/halocord_follow.rs`: Follow majority, followed once most have moved and
   not for one who moves alone.
+- Window `tests/halocord_users.rs`: the people plugins (their rows, joining a followed
+  person's voice channel, asking about each picked friend and a no ending the run); core
+  `halocord::{last_active,watch_user,relationship_notifier,bulk_friend_remove}::tests`.
 - Window `halocord::tests`: point 5's rows, point 6's kinds, the stereo loader's
   saved values, and `every_hook_is_in_the_docs`, which fails when a Yapfast file
   calls into HaloCord or MochaCord and this page doesn't name it.
